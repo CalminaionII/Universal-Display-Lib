@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -8,9 +8,8 @@ namespace UniversalDisplayLib
 {
     internal class DisplaySoundHandler
     {
-        // Typed as BlockEntity, not BEWindowStorageLib: this only ever touches Pos,
-        // Block and Api, so both the legacy and the psurface block entities can share
-        // one implementation rather than the psurface path growing a copy.
+        // Typed as BlockEntity, not BEWindowStorageLib: this only ever touches Pos, Block and Api, so both the legacy
+        // and the psurface block entities can share one implementation rather than the psurface path growing a copy.
         private readonly BlockEntity _be;
         private readonly ICoreClientAPI _capi;
 
@@ -28,31 +27,28 @@ namespace UniversalDisplayLib
         /// <summary>
         /// A sound named by the block's own JSON, or the given fallback.
         ///
-        /// **This is what makes the lib usable for something that is not a window.** A cabinet
-        /// does not swoosh and a drawer does not sound like rain on glass, so every sound the
-        /// lib plays is nameable per block:
+        /// **This is what makes the lib usable for something that is not a window.** A cabinet does not swoosh and a
+        /// drawer does not sound like rain on glass, so every sound the lib plays is nameable per block:
         ///
-        /// <code>
-        /// attributes: {
+        /// <code> attributes: {
         ///   "displaySounds": {
         ///     "toggle": "game:sounds/block/door",       // open / close
         ///     "rain":   "game:sounds/environment/rain"  // while rained on
         ///   }
-        /// }
-        /// </code>
+        /// } </code>
         ///
         /// Absent keys keep the default sounds.
         ///
-        /// **A domain-less path resolves in the DECLARING BLOCK'S domain, not `game:`** A modder writing `"sounds/block/mine"` means their own asset. Write `game:` explicitly
-        /// for a vanilla one.
+        /// **A domain-less path resolves in the DECLARING BLOCK'S domain, not `game:`** A modder writing
+        /// `"sounds/block/mine"` means their own asset. Write `game:` explicitly for a vanilla one.
         /// </summary>
         private AssetLocation SoundFor(string key, string fallback)
             => SoundFor(_be?.Block, key, fallback);
 
         /// <summary>
-        /// The static form, so the block entity and the swap helper resolve sounds through the
-        /// SAME code rather than each growing a copy of the lookup — a value derived in more
-        /// than one place is this codebase's named recurring bug.
+        /// The static form, so the block entity and the swap helper resolve sounds through the SAME code rather than
+        /// each growing a copy of the lookup — a value derived in more than one place is this codebase's named
+        /// recurring bug.
         /// </summary>
         public static AssetLocation SoundFor(Block block, string key, string fallback)
             => DeclaredSound(block, key) ?? new AssetLocation(fallback);
@@ -119,9 +115,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Fades the shared rain sound toward its current target volume.
-        /// Called from the FromTreeAttributes enqueue so volume stays correct
-        /// after a network sync.
+        /// Fades the shared rain sound toward its current target volume. Called from the FromTreeAttributes enqueue so
+        /// volume stays correct after a network sync.
         /// </summary>
         public void FadeSharedSoundsToCurrentTarget()
         {
@@ -147,9 +142,9 @@ namespace UniversalDisplayLib
         {
             foreach (var entry in SharedSounds.Values)
             {
-                // The old world's audio system is already gone, so this can throw. Swallowed
-                // rather than logged: there is no api to log through at this point and a
-                // failure to tidy up a dead sound must not stop the client starting.
+                // The old world's audio system is already gone, so this can throw. Swallowed rather than logged: there
+                // is no api to log through at this point and a failure to tidy up a dead sound must not stop the client
+                // starting.
                 try
                 {
                     if (entry.sound != null && !entry.sound.IsDisposed)
@@ -165,8 +160,7 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Stops and disposes any rain sound owned by this window.
-        /// Called from CleanupClient.
+        /// Stops and disposes any rain sound owned by this window. Called from CleanupClient.
         /// </summary>
         public void Dispose()
         {
@@ -188,8 +182,14 @@ namespace UniversalDisplayLib
                 if (soundAlive)
                 {
                     // Only the owner keeps it going, or every loaded display would re-level the one rain sound 4 times
-                    // a second. Another window takes over once the owner lets it go.
-                    if (existing.owner != _be.Pos) return;
+                    // a second. A rained-on window NEARER the player takes it over (the volume follows the owner's
+                    // distance, like the wind's loops), and another takes over once the owner lets it go.
+                    if (existing.owner != _be.Pos)
+                    {
+                        if (DistanceSq(_be.Pos) + 0.25 >= DistanceSq(existing.owner) || !ShouldPlayRain()) return;
+                        existing = (_be.Pos.Copy(), existing.sound);
+                        SharedSounds["rain"] = existing;
+                    }
 
                     existing.sound.SetPosition(_capi.World.Player.Entity.Pos.XYZFloat);
 
@@ -228,14 +228,26 @@ namespace UniversalDisplayLib
             }
         }
 
-        // Volume 0 is the off switch — the separate EnableRainSound flag said the
-        // same thing twice, so it went with the config cleanup. Cheapest checks first:
-        // most displays name no rain sound and stop at the second.
+        // Volume 0 is the off switch — the separate EnableRainSound flag said the same thing twice, so it went with the
+        // config cleanup. Cheapest checks first: most displays name no rain sound and stop at the second.
         private bool ShouldPlayRain()
             => UniversalDisplayLibConfig.Current.RainSoundVolume > 0
                && DeclaredSound(_be?.Block, "rain") != null
-               && PlayerNearThisBlock((float)UniversalDisplayLibConfig.Current.RainSoundRange)
+               && PlayerNearThisBlock(RainRange)
                && IsRainedOn(_be.Pos);
+
+        /// <summary>
+        /// How far the rain on glass is heard: full within a couple of blocks of the window, fading to nothing here - the
+        /// same reach and fade as the wind's loops (WindSounds.HeadFade), so the window sounds behave alike.
+        /// </summary>
+        private const float RainRange = 10f;
+
+        private double DistanceSq(BlockPos pos)
+        {
+            Vec3d p = _capi.World.Player.Entity.Pos.XYZ;
+            double dx = p.X - (pos.X + 0.5), dy = p.Y - (pos.Y + 0.5), dz = p.Z - (pos.Z + 0.5);
+            return dx * dx + dy * dy + dz * dz;
+        }
 
         private bool PlayerNearThisBlock(float range)
         {
@@ -260,7 +272,9 @@ namespace UniversalDisplayLib
         {
             ClimateCondition cond = _capi.World.BlockAccessor.GetClimateAt(ownerPos, EnumGetClimateMode.NowValues);
             float intensity = Math.Clamp(cond?.Rainfall ?? 0f, 0f, 1.5f);
-            return Math.Clamp(UniversalDisplayLibConfig.Current.RainSoundVolumeValue * intensity, 0f, 2f);
+            // quieter the further the player is from the window, like the wind's loops
+            float fade = WindSounds.HeadFade(_capi, ownerPos.X + 0.5, ownerPos.Y + 0.5, ownerPos.Z + 0.5, RainRange);
+            return Math.Clamp(UniversalDisplayLibConfig.Current.RainSoundVolumeValue * intensity * fade, 0f, 2f);
         }
 
         /// <summary>

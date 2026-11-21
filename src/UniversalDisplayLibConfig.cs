@@ -21,14 +21,6 @@ namespace UniversalDisplayLib
         [Range(0, 10)]
         public int RainSoundVolume { get; set; } = 5;
 
-        [Category("Rain")]
-        [Display(Name = "Rain Sound Range Comment", Description = "How many blocks away you can hear rain on a display block (1 to 64)")]
-        public string RainSoundRangeComment { get; set; } = "How many blocks away you can hear rain on a display block (1 to 64)";
-
-        [Category("Rain")]
-        [Display(Name = "Range", Description = "How many blocks away you can hear rain on a display block (1 to 64)")]
-        [Range(1, 64)]
-        public int RainSoundRange { get; set; } = 12;
 
         // ====================== Open / close sound ======================
         [Category("Sounds")]
@@ -39,6 +31,33 @@ namespace UniversalDisplayLib
         [Display(Name = "Open / close volume", Description = "The sound a display block makes when you open or close it. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
         [Range(0, 10)]
         public int OpenCloseSoundVolume { get; set; } = 5;
+
+        [Category("Sounds")]
+        [Display(Name = "Wind Creak Sound Comment", Description = "Windows creaking in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        public string WindCreakSoundComment { get; set; } = "Windows creaking in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud";
+
+        [Category("Sounds")]
+        [Display(Name = "Wind creak volume", Description = "Windows creaking in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        [Range(0, 10)]
+        public int WindCreakSoundVolume { get; set; } = 5;
+
+        [Category("Sounds")]
+        [Display(Name = "Wind Rattle Sound Comment", Description = "Window glass knocking in its frame in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        public string WindRattleSoundComment { get; set; } = "Window glass knocking in its frame in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud";
+
+        [Category("Sounds")]
+        [Display(Name = "Wind rattle volume", Description = "Window glass knocking in its frame in a strong breeze or a storm. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        [Range(0, 10)]
+        public int WindRattleSoundVolume { get; set; } = 5;
+
+        [Category("Sounds")]
+        [Display(Name = "Wind Loop Sound Comment", Description = "The wind at shut windows in a breeze or a storm - the draught through a rocking window, the rumble through a still one. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        public string WindLoopSoundComment { get; set; } = "The wind at shut windows in a breeze or a storm - the draught through a rocking window, the rumble through a still one. 0 = off, 1 = very quiet, 5 = normal, 10 = loud";
+
+        [Category("Sounds")]
+        [Display(Name = "Wind volume", Description = "The wind at shut windows in a breeze or a storm - the draught through a rocking window, the rumble through a still one. 0 = off, 1 = very quiet, 5 = normal, 10 = loud")]
+        [Range(0, 10)]
+        public int WindLoopSoundVolume { get; set; } = 5;
 
         // ====================== Animation ======================
         [Category("Animation")]
@@ -55,8 +74,8 @@ namespace UniversalDisplayLib
         public string LevitatingAnimationComment { get; set; } = "Items on a levitating display turn and bob up close. Off: they hover still";
 
         /// <summary>
-        /// The levitating display's motion (FloatingItemRenderer, hover mode). Off, the item is drawn still at its hover
-        /// height in the block's own mesh, which costs nothing per frame. The player's own; nothing else changes.
+        /// The levitating display's motion (FloatingItemRenderer, hover mode). Off, the item is drawn still at its
+        /// hover height in the block's own mesh, which costs nothing per frame. The player's own; nothing else changes.
         /// </summary>
         [Category("Animation")]
         [Display(Name = "Levitating Animation", Description = "Items on a levitating display turn and bob up close. Off: they hover still")]
@@ -123,6 +142,15 @@ namespace UniversalDisplayLib
         public int RotationStepDegrees { get; set; } = 15;
 
         [Category("Placement Rotation")]
+        [Display(Name = "Tilt Comment", Description = "Tilt Degrees per wheel notch (5 to 90)")]
+        public string TiltComment { get; set; } = "Tilt Degrees per wheel notch (5 to 90)";
+
+        [Category("Placement Rotation")]
+        [Display(Name = "Tilt Degrees", Description = "Tilt Degrees per wheel notch (5 to 90)")]
+        [Range(5, 90)]
+        public int TiltStepDegrees { get; set; } = 15;
+
+        [Category("Placement Rotation")]
         [Display(Name = "Placement Jitter Comment", Description = "Slight random resting ANGLE on placed items. false = everything sits perfectly square")]
         public string PlacementJitterComment { get; set; } = "Slight random resting ANGLE on placed items. false = everything sits perfectly square";
 
@@ -136,9 +164,8 @@ namespace UniversalDisplayLib
         public string HeightComment { get; set; } = "The Raise/lower display item key (Controls, default Left Shift) + mouse wheel raises or lowers an item. Step in voxels (0.05 to 4), and how far it may move (1 to 16)";
 
         /// <summary>
-        /// Voxels per wheel notch. A quarter voxel by default: items land on the right
-        /// level by themselves now, so this exists for the last touch of tidying rather
-        /// than for moving something any real distance.
+        /// Voxels per wheel notch. A quarter voxel by default: items land on the right level by themselves now, so this
+        /// exists for the last touch of tidying rather than for moving something any real distance.
         /// </summary>
         [Category("Placement Height")]
         [Display(Name = "Height Step Voxels", Description = "Voxels per wheel notch when adjusting an item's height (0.05 to 4)")]
@@ -146,10 +173,9 @@ namespace UniversalDisplayLib
         public float HeightStepVoxels { get; set; } = 0.25f;
 
         /// <summary>
-        /// How far from its natural resting height an item may be nudged, either way.
-        /// A limit rather than free rein: without one an item can be pushed down through
-        /// the sill or floated off the top of the window, and neither is recoverable
-        /// except by taking it back out.
+        /// How far from its natural resting height an item may be nudged, either way. A limit rather than free rein:
+        /// without one an item can be pushed down through the sill or floated off the top of the window, and neither is
+        /// recoverable except by taking it back out.
         /// </summary>
         [Category("Placement Height")]
         [Display(Name = "Height Limit Voxels", Description = "How far up or down an item may be nudged from where it would sit (1 to 16)")]
@@ -168,8 +194,8 @@ namespace UniversalDisplayLib
         public int SizeStepPercent { get; set; } = 5;
 
         /// <summary>
-        /// How small and how big an item may be made. A SERVER RULE like the height limit: the size is stored on the item
-        /// on the block and everyone sees it.
+        /// How small and how big an item may be made. A SERVER RULE like the height limit: the size is stored on the
+        /// item on the block and everyone sees it.
         /// </summary>
         [Category("Placement Size")]
         [Display(Name = "Smallest Percent", Description = "The smallest an item may be made, in percent of its own size (10 to 100)")]
@@ -234,10 +260,9 @@ namespace UniversalDisplayLib
         public string PlacementGhostComment { get; set; } = "Show a see-through copy of the held item where it would land. The outline box is shown either way";
 
         /// <summary>
-        /// The kill switch for <c>PlacementGhostRenderer</c>. This is the only thing in the
-        /// mod that draws per frame, so it is the only thing that can cost frames or take
-        /// the client down — turning it off leaves the wireframe box exactly as it was and
-        /// removes the renderer from the render loop entirely, with no rebuild.
+        /// The kill switch for <c>PlacementGhostRenderer</c>. This is the only thing in the mod that draws per frame,
+        /// so it is the only thing that can cost frames or take the client down — turning it off leaves the wireframe
+        /// box exactly as it was and removes the renderer from the render loop entirely, with no rebuild.
         /// </summary>
         [Category("Placement Preview")]
         [Display(Name = "Placement Ghost", Description = "Show a see-through copy of the held item where it would land. The outline box is shown either way")]
@@ -275,16 +300,16 @@ namespace UniversalDisplayLib
         public string ShowPlacedItemBoxComment { get; set; } = "Outline around an item already on the sill when you aim at it. false hides it";
 
         /// <summary>
-        /// Separate from <see cref="ShowPlacementBox"/> because they answer different questions:
-        /// that one is "where will this go", this one is "what am I pointing at".
+        /// Separate from <see cref="ShowPlacementBox"/> because they answer different questions: that one is "where
+        /// will this go", this one is "what am I pointing at".
         ///
-        /// Worth hiding for a reason the placement box does not have: a selection box is a
-        /// `Cuboidf`, which is axis-aligned by definition, so it CANNOT follow a freely
-        /// rotated item. At any angle off a quarter turn the outline visibly disagrees with
-        /// the item inside it, and that mismatch is the whole argument for turning it off.
+        /// Worth hiding for a reason the placement box does not have: a selection box is a `Cuboidf`, which is
+        /// axis-aligned by definition, so it CANNOT follow a freely rotated item. At any angle off a quarter turn the
+        /// outline visibly disagrees with the item inside it, and that mismatch is the whole argument for turning it
+        /// off.
         ///
-        /// The cost is losing the only indication of which item you are about to take or
-        /// turn, which is why it defaults to true and has a toggle key.
+        /// The cost is losing the only indication of which item you are about to take or turn, which is why it defaults
+        /// to true and has a toggle key.
         /// </summary>
         [Category("Placement Preview")]
         [Display(Name = "Show Placed Item Box", Description = "Outline around an item already on the sill when you aim at it. false hides it")]
@@ -300,31 +325,36 @@ namespace UniversalDisplayLib
         public bool RoomSafeOpening { get; set; } = false;
 
         [Category("General")]
-        [Display(Name = "Wind Window Frequency Comment", Description = "Windows creak in a strong breeze or a storm - how often. 0 = never, 5 = normal, 10 = twice as often. Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it")]
-        public string WindWindowFrequencyComment { get; set; } = "Windows creak in a strong breeze or a storm - how often. 0 = never, 5 = normal, 10 = twice as often. Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it";
+        [Display(Name = "Wind Creak Frequency Comment", Description = "How often windows creak in a strong breeze or a storm, for everyone. 0 = never, 5 = normal, 10 = twice as often (how loud is each player's Wind creak volume). Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it")]
+        public string WindWindowFrequencyComment { get; set; } = "How often windows creak in a strong breeze or a storm, for everyone. 0 = never, 5 = normal, 10 = twice as often (how loud is each player's Wind creak volume). Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it";
 
         [Category("General")]
-        [Display(Name = "Wind Window Frequency", Description = "Windows creak in a strong breeze or a storm - how often. 0 = never, 5 = normal, 10 = twice as often")]
+        [Display(Name = "Wind Creak Frequency", Description = "How often windows creak in a strong breeze or a storm, for everyone. 0 = never, 5 = normal, 10 = twice as often (how loud is each player's Wind creak volume)")]
         [Range(0, 10)]
         public int WindWindowFrequency { get; set; } = 5;
-
-        [Category("General")]
-        [Display(Name = "Wind Glass Rattle Comment", Description = "Window glass rattles in its frame in a strong breeze or a storm. Off: no rattle")]
-        public string WindGlassRattleComment { get; set; } = "Window glass rattles in its frame in a strong breeze or a storm. Off: no rattle";
-
-        [Category("General")]
-        [Display(Name = "Wind Glass Rattle", Description = "Window glass rattles in its frame in a strong breeze or a storm. Off: no rattle")]
-        public bool WindGlassRattle { get; set; } = true;
 
         // ====================== Computed values (hidden) ======================
         [Newtonsoft.Json.JsonIgnore]
         [Browsable(false)]
         public float RainSoundVolumeValue => Math.Clamp(RainSoundVolume, 0, 10) * 0.1f;
 
-        /// <summary>The open/close sound's volume as a factor: 5 (the default) = as it always was, 0 = silent.</summary>
+        /// <summary>
+        /// The open/close sound's volume as a factor: 5 (the default) = as it always was, 0 = silent.
+        /// </summary>
         [Newtonsoft.Json.JsonIgnore]
         [Browsable(false)]
         public float OpenCloseSoundVolumeValue => Math.Clamp(OpenCloseSoundVolume, 0, 10) * 0.2f;
+
+        /// <summary>The wind creak's volume as a factor: 5 (the default) = as it always was, 0 = silent.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        [Browsable(false)]
+        public float WindCreakSoundVolumeValue => Math.Clamp(WindCreakSoundVolume, 0, 10) * 0.2f;
+
+        /// <summary>The wind rattle's volume as a factor: 5 (the default) = as it always was, 0 = silent.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        [Browsable(false)]
+        public float WindRattleSoundVolumeValue => Math.Clamp(WindRattleSoundVolume, 0, 10) * 0.2f;
+        public float WindLoopSoundVolumeValue => Math.Clamp(WindLoopSoundVolume, 0, 10) * 0.2f;
 
         [Newtonsoft.Json.JsonIgnore]
         [Browsable(false)]
@@ -349,17 +379,15 @@ namespace UniversalDisplayLib
         private const string LegacyConfigFilename = "windowdisplaylibconfig.json";
 
         /// <summary>
-        /// Moves a pre-rename config across, then removes it, so a player upgrading keeps
-        /// every setting they had and is not left with a stale file nothing reads.
+        /// Moves a pre-rename config across, then removes it, so a player upgrading keeps every setting they had and is
+        /// not left with a stale file nothing reads.
         ///
-        /// **Only when the new file does not exist.** Otherwise a player who had already
-        /// configured the renamed mod would have it overwritten by an old file the next time
-        /// they launched.
+        /// **Only when the new file does not exist.** Otherwise a player who had already configured the renamed mod
+        /// would have it overwritten by an old file the next time they launched.
         ///
-        /// Failure here must never stop the mod loading — the worst case is a player retyping
-        /// a few settings, which is not worth a crash on startup, so everything is caught and
-        /// logged. Deletion is attempted separately for the same reason: a config that
-        /// migrated but could not be deleted is fine, and throwing there would undo nothing.
+        /// Failure here must never stop the mod loading — the worst case is a player retyping a few settings, which is
+        /// not worth a crash on startup, so everything is caught and logged. Deletion is attempted separately for the
+        /// same reason: a config that migrated but could not be deleted is fine, and throwing there would undo nothing.
         /// </summary>
         private static void MigrateLegacyConfig(ICoreAPI api, string configFilename)
         {
@@ -400,19 +428,21 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Hold every numeric inside the range the sliders and the code both assume.
         ///
-        /// EXTRACTED so Reload can use it too. A second copy of this list would drift, and
-        /// the config UI's slider bounds are generated from these same numbers - see
-        /// assets/universaldisplaylib/config/configlib-patches.json.
+        /// EXTRACTED so Reload can use it too. A second copy of this list would drift, and the config UI's slider
+        /// bounds are generated from these same numbers - see assets/universaldisplaylib/config/configlib-patches.json.
         /// </summary>
         private static void ApplyBounds()
         {
             if (Current == null) return;
 
             Current.RainSoundVolume = Math.Clamp(Current.RainSoundVolume, 0, 10);
-            Current.RainSoundRange = Math.Clamp(Current.RainSoundRange, 1, 64);
             Current.OpenCloseSoundVolume = Math.Clamp(Current.OpenCloseSoundVolume, 0, 10);
+            Current.WindCreakSoundVolume = Math.Clamp(Current.WindCreakSoundVolume, 0, 10);
+            Current.WindRattleSoundVolume = Math.Clamp(Current.WindRattleSoundVolume, 0, 10);
+            Current.WindLoopSoundVolume = Math.Clamp(Current.WindLoopSoundVolume, 0, 10);
             Current.AnimationSpeed = Math.Clamp(Current.AnimationSpeed, 1, 5);
             Current.RotationStepDegrees = Math.Clamp(Current.RotationStepDegrees, 5, 90);
+            Current.TiltStepDegrees = Math.Clamp(Current.TiltStepDegrees, 5, 90);
             Current.HeightStepVoxels = Math.Clamp(Current.HeightStepVoxels, 0.05f, 4f);
             Current.HeightLimitVoxels = Math.Clamp(Current.HeightLimitVoxels, 1f, 16f);
             Current.SizeStepPercent = Math.Clamp(Current.SizeStepPercent, 1, 50);
@@ -422,16 +452,14 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Re-read the file after something else has written it - Integrated Mod Manager,
-        /// ConfigKit, ConfigLib, or a text editor.
+        /// Re-read the file after something else has written it - Integrated Mod Manager, ConfigKit, ConfigLib, or a
+        /// text editor.
         ///
-        /// READS ONLY. Load rewrites the file when its shape has changed, which is right at
-        /// startup and wrong here: whatever just wrote it is the authority, and writing back
-        /// over it would race them.
+        /// READS ONLY. Load rewrites the file when its shape has changed, which is right at startup and wrong here:
+        /// whatever just wrote it is the authority, and writing back over it would race them.
         ///
-        /// Returns false and changes NOTHING if the file cannot be read, so a bad edit
-        /// leaves the settings that are already working rather than replacing them with
-        /// defaults.
+        /// Returns false and changes NOTHING if the file cannot be read, so a bad edit leaves the settings that are
+        /// already working rather than replacing them with defaults.
         /// </summary>
         public static bool Reload(ICoreAPI api)
         {
@@ -480,8 +508,8 @@ namespace UniversalDisplayLib
                 {
                     api.Logger.Notification("[UniversalDisplayLib] Config loaded successfully");
 
-                    // Rewrite the file whenever its shape no longer matches the class,
-                    // so options added or removed in an update are reconciled automatically
+                    // Rewrite the file whenever its shape no longer matches the class, so options added or removed in
+                    // an update are reconciled automatically
                     try
                     {
                         // Vintage Story saves mod configs in the ModConfig data folder

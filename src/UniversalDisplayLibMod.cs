@@ -67,9 +67,9 @@ namespace UniversalDisplayLib
     }
 
     /// <summary>
-    /// Server to client: "you may set up this floating spot - open the menu" (sneak + right-click on a levitating display).
-    /// The server sends it after the claim check, because a client cannot check claims (vsapi: TryAccess always says yes
-    /// on the client) - the same reason Taxidermy's adjust window waits for the server.
+    /// Server to client: "you may set up this floating spot - open the menu" (sneak + right-click on a levitating
+    /// display). The server sends it after the claim check, because a client cannot check claims (vsapi: TryAccess
+    /// always says yes on the client) - the same reason Taxidermy's adjust window waits for the server.
     /// </summary>
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     public class FloatMenuOpenPacket
@@ -105,8 +105,8 @@ namespace UniversalDisplayLib
     }
 
     /// <summary>
-    /// Nudge an item that is ALREADY on a surface up or down, from the mouse wheel.
-    /// The height twin of <see cref="RotateStoredItemPacket"/>.
+    /// Nudge an item that is ALREADY on a surface up or down, from the mouse wheel. The height twin of <see
+    /// cref="RotateStoredItemPacket"/>.
     /// </summary>
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     public class AdjustStoredItemHeightPacket
@@ -116,8 +116,8 @@ namespace UniversalDisplayLib
         public bool Down;
 
         /// <summary>
-        /// The step this player wants, in voxels, from THEIR config. Same reasoning as
-        /// RotateStoredItemPacket.StepDeg, and bounded server-side the same way.
+        /// The step this player wants, in voxels, from THEIR config. Same reasoning as RotateStoredItemPacket.StepDeg,
+        /// and bounded server-side the same way.
         /// </summary>
         public float StepVoxels;
     }
@@ -175,9 +175,9 @@ namespace UniversalDisplayLib
             RoomSafe ?? (UniversalDisplayLibConfig.Current?.RoomSafeOpening ?? false);
 
         /// <summary>
-        /// Half-voxel placement spots. UNLIKE the other two this cannot simply be read at
-        /// the moment it matters: the grid is built once per block type, so a change has to
-        /// REBUILD it - see BlockBehaviorDisplaySurfaces.RebuildAll.
+        /// Half-voxel placement spots. UNLIKE the other two this cannot simply be read at the moment it matters: the
+        /// grid is built once per block type, so a change has to REBUILD it - see
+        /// BlockBehaviorDisplaySurfaces.RebuildAll.
         /// </summary>
         public static bool PrecisePlacementOn =>
             Precise ?? (UniversalDisplayLibConfig.Current?.PrecisePlacement ?? true);
@@ -203,8 +203,8 @@ namespace UniversalDisplayLib
     public static class PlacementHeight
     {
         /// <summary>
-        /// Voxels per wheel notch, clamped rather than trusted — a zero step would make the
-        /// gesture do nothing and look broken, which is the same trap the rotation step has.
+        /// Voxels per wheel notch, clamped rather than trusted — a zero step would make the gesture do nothing and look
+        /// broken, which is the same trap the rotation step has.
         /// </summary>
         public static float Step =>
             Math.Clamp(UniversalDisplayLibConfig.Current?.HeightStepVoxels ?? 0.25f, 0.05f, 4f);
@@ -223,9 +223,8 @@ namespace UniversalDisplayLib
             ServerLimit ?? Math.Clamp(UniversalDisplayLibConfig.Current?.HeightLimitVoxels ?? 8f, 1f, 16f);
 
         /// <summary>
-        /// The server's limit, once it has told us. Client-side only; null until then.
-        /// Cleared in StartClientSide, because a static outlives a world and the next
-        /// server may not be this one.
+        /// The server's limit, once it has told us. Client-side only; null until then. Cleared in StartClientSide,
+        /// because a static outlives a world and the next server may not be this one.
         /// </summary>
         public static float? ServerLimit;
 
@@ -236,8 +235,8 @@ namespace UniversalDisplayLib
             new System.Collections.Generic.Dictionary<string, float>();
 
         /// <summary>
-        /// Held inside the configured limit, and rounded to a thousandth of a voxel so
-        /// repeated stepping cannot accumulate float dust into the saved value.
+        /// Held inside the configured limit, and rounded to a thousandth of a voxel so repeated stepping cannot
+        /// accumulate float dust into the saved value.
         /// </summary>
         public static float Clamp(float voxels)
             => (float)Math.Round(Math.Clamp(float.IsFinite(voxels) ? voxels : 0f, -Limit, Limit), 3);   // Math.Clamp lets NaN through
@@ -248,13 +247,12 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Back to 0 once an item is placed, exactly as the angle is — one gesture, one
-        /// placement, so a nudge cannot silently follow everything placed afterwards.
+        /// Back to 0 once an item is placed, exactly as the angle is — one gesture, one placement, so a nudge cannot
+        /// silently follow everything placed afterwards.
         ///
-        /// UNLIKE the angle, a stacked item does NOT inherit this from the item below. The
-        /// angle is inherited to keep a pile uniform; a nudge exists to correct a single
-        /// awkward item, so copying it upward would spread the exception rather than the
-        /// rule.
+        /// UNLIKE the angle, a stacked item does NOT inherit this from the item below. The angle is inherited to keep a
+        /// pile uniform; a nudge exists to correct a single awkward item, so copying it upward would spread the
+        /// exception rather than the rule.
         /// </summary>
         public static void ResetAfterPlacing(ICoreAPI api, IPlayer player)
         {
@@ -267,8 +265,8 @@ namespace UniversalDisplayLib
             if (player == null) return;
             ByPlayer.Remove(player.PlayerUID);
 
-            // Pushed back for the same reason the angle is: the client's PlaceItem can bail
-            // out before this point, so leaving each side to reset itself lets them disagree.
+            // Pushed back for the same reason the angle is: the client's PlaceItem can bail out before this point, so
+            // leaving each side to reset itself lets them disagree.
             if (player is IServerPlayer sp)
             {
                 UniversalDisplayLibMod.ServerChannel?.SendPacket(new PlacementHeightPacket { Voxels = 0f }, sp);
@@ -276,8 +274,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The nudge to use for a placement. A player who has never sent one gets 0, which
-        /// is exactly the behaviour before this existed.
+        /// The nudge to use for a placement. A player who has never sent one gets 0, which is exactly the behaviour
+        /// before this existed.
         /// </summary>
         public static float For(ICoreAPI api, IPlayer player)
         {
@@ -286,9 +284,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Drop every remembered nudge. Called from StartServerSide — a static outlives a
-        /// world, so without this a player who nudged and then left without placing would
-        /// have their first placement in the next world arrive silently offset.
+        /// Drop every remembered nudge. Called from StartServerSide — a static outlives a world, so without this a
+        /// player who nudged and then left without placing would have their first placement in the next world arrive
+        /// silently offset.
         /// </summary>
         public static void ForgetAll() => ByPlayer.Clear();
 
@@ -317,8 +315,8 @@ namespace UniversalDisplayLib
     public static class PlacementRotation
     {
         /// <summary>
-        /// Degrees per wheel notch, from the config. Clamped rather than trusted: a zero
-        /// would make the gesture do nothing at all and look broken.
+        /// Degrees per wheel notch, from the config. Clamped rather than trusted: a zero would make the gesture do
+        /// nothing at all and look broken.
         /// </summary>
         public static int Step =>
             Math.Clamp(UniversalDisplayLibConfig.Current?.RotationStepDegrees ?? 15, 5, 90);
@@ -374,8 +372,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The angle to use for a placement. A player who has never sent one gets 0, which is
-        /// the previous behaviour — nothing changes until someone actually uses the key.
+        /// The angle to use for a placement. A player who has never sent one gets 0, which is the previous behaviour —
+        /// nothing changes until someone actually uses the key.
         /// </summary>
         public static bool HasPending(ICoreAPI api, IPlayer player) => api?.Side == EnumAppSide.Client
             ? LocalPending || Local != 0 : player != null && ByPlayer.ContainsKey(player.PlayerUID);
@@ -387,14 +385,13 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Drop every remembered angle. Called from <c>StartServerSide</c>, because a static
-        /// outlives a world: a player who turned an item and then left WITHOUT placing it
-        /// leaves an entry behind, and the same UID rejoining a different world would have
-        /// its first placement silently arrive turned.
+        /// Drop every remembered angle. Called from <c>StartServerSide</c>, because a static outlives a world: a player
+        /// who turned an item and then left WITHOUT placing it leaves an entry behind, and the same UID rejoining a
+        /// different world would have its first placement silently arrive turned.
         ///
-        /// Same trap as <c>PlacementRotation.Local</c> and <c>ForceFootprintBox</c> on the
-        /// client, which are cleared in <c>StartClientSide</c> for exactly this reason.
-        /// Server start is the honest point to do it: no player can have a pending angle yet.
+        /// Same trap as <c>PlacementRotation.Local</c> and <c>ForceFootprintBox</c> on the client, which are cleared in
+        /// <c>StartClientSide</c> for exactly this reason. Server start is the honest point to do it: no player can
+        /// have a pending angle yet.
         /// </summary>
         public static void ForgetAll() => ByPlayer.Clear();
 
@@ -425,6 +422,8 @@ namespace UniversalDisplayLib
         private PlacementGhostRenderer ghostRenderer;
         private GuiDialogItemTuner tuner;
         private GuiDialogFloatTuner floatTuner;
+        private AdjustModeHud modeHud;
+        private long modeHudTick;
         private ICoreClientAPI capi;
 
         /// <summary>
@@ -435,8 +434,18 @@ namespace UniversalDisplayLib
         /// </summary>
         /// <summary>Controls-menu entries for the wheel modifiers . Registered in StartClientSide.</summary>
         public const string TurnHotKey = "universaldisplaylib-turn";
-        public const string HeightHotKey = "universaldisplaylib-height";
-        public const string ScaleHotKey = "universaldisplaylib-scale";
+        /// <summary>Held with the Turn key: cycles what the wheel adjusts (AdjustMode). Default R.</summary>
+        public const string AdjustModeHotKey = "universaldisplaylib-adjustmode";
+
+        /// <summary>What Sprint (the Turn key) + wheel adjusts. Starts on Turn; kept for the session.</summary>
+        public enum AdjustMode { Turn, TiltForward, TiltSideways, Height, Size }
+
+        /// <summary>Client: the current adjust mode.</summary>
+        public static AdjustMode Mode = AdjustMode.Turn;
+
+        static readonly string[] ModeLangKeys = { "adjust-turn", "adjust-tilt-forward", "adjust-tilt-sideways", "adjust-height", "adjust-size" };
+
+        public static string ModeName(AdjustMode mode) => Lang.Get("universaldisplaylib:" + ModeLangKeys[(int)mode]);
 
         /// <summary>
         /// Is the key bound to this Controls entry held right now? Read straight from the keyboard state rather than
@@ -468,32 +477,25 @@ namespace UniversalDisplayLib
             // Ctrl first. ShiftKey/CtrlKey are the modifier KEYS rather than the Sneak/Sprint ACTIONS, so nothing
             // depends on the player's keybinds. REMAPPABLE: the two keys are their own entries in the game's Controls
             // menu, read as KEYS (HotKeyHeld) - default Left Ctrl / Left Shift, the game's own Sprint / Sneak defaults
-            // - so a player can move height off the key that crouches them.
-            bool handled;
-            if (HotKeyHeld(capi, TurnHotKey))
+            // - so a player can move height off the key that crouches them. ONE MODIFIER, THE MODE DECIDES (Turn key +
+            // the adjust-mode key cycles it). Each mode is split the same way by what is under the crosshair: a pad
+            // adjusts the item you are ABOUT to place, an item already there THAT one. Reads as one gesture, and
+            // neither can be reached while pointing at the other.
+            if (!HotKeyHeld(capi, TurnHotKey)) return;
+            bool up = args.delta > 0;
+            bool handled = Mode switch
             {
-                // Same modifier, two jobs, chosen by what is under the crosshair: a pad turns
-                // the item you are ABOUT to place, an item already there turns THAT. Reads as
-                // one gesture, and neither can be reached while pointing at the other.
-                handled = TryWheelRotate(capi, args.delta > 0);
-            }
-            else if (HotKeyHeld(capi, HeightHotKey))
-            {
-                // Sneak + wheel, the height twin of the above and split the same way.
-                handled = TryWheelHeight(capi, args.delta > 0);
-            }
-            else if (HotKeyHeld(capi, ScaleHotKey))
-            {
-                // Resize + wheel, split the same way: a pad sizes the item about to be placed, an item THAT one.
-                handled = TryWheelScale(capi, args.delta > 0);
-            }
-            else return;
+                AdjustMode.TiltForward => TryWheelTilt(capi, up, false),
+                AdjustMode.TiltSideways => TryWheelTilt(capi, up, true),
+                AdjustMode.Height => TryWheelHeight(capi, up),
+                AdjustMode.Size => TryWheelScale(capi, up),
+                _ => TryWheelRotate(capi, up),
+            };
 
             if (!handled) return;
 
-            // MUST be handled, or the wheel moves the item AND changes hotbar slot on every
-            // notch. Only reached with a modifier down and the aim on one of our boxes, so
-            // the wheel is never taken globally.
+            // MUST be handled, or the wheel moves the item AND changes hotbar slot on every notch. Only reached with a
+            // modifier down and the aim on one of our boxes, so the wheel is never taken globally.
             args.SetHandled(true);
         }
 
@@ -520,25 +522,31 @@ namespace UniversalDisplayLib
                 ClientChannel?.SendPacket(new PlacementRotationPacket { Deg = 0 });
             }
 
-            // The nudge belongs to the thing being placed, not to the player, so picking up
-            // something else ends it — the same reasoning, and the same send-only-when-there-
-            // is-something-to-clear guard, since players scroll the hotbar constantly.
+            // The nudge belongs to the thing being placed, not to the player, so picking up something else ends it —
+            // the same reasoning, and the same send-only-when-there- is-something-to-clear guard, since players scroll
+            // the hotbar constantly.
             if (PlacementHeight.Local != 0f)
             {
                 PlacementHeight.Local = 0f;
                 ClientChannel?.SendPacket(new PlacementHeightPacket { Voxels = 0f });
             }
 
-            if (PlacementScale.Local != 1f)
+            if (PlacementScale.Local != 0f)
             {
-                PlacementScale.Local = 1f;
-                ClientChannel?.SendPacket(new PlacementScalePacket { Scale = 1f });
+                PlacementScale.Local = 0f;
+                ClientChannel?.SendPacket(new PlacementScalePacket { Scale = 0f });
+            }
+
+            if (PlacementTilt.LocalForward != 0f || PlacementTilt.LocalSideways != 0f)
+            {
+                PlacementTilt.LocalForward = PlacementTilt.LocalSideways = 0f;
+                ClientChannel?.SendPacket(new PlacementTiltPacket());
             }
         }
 
         /// <summary>
-        /// Re-read the config file and make the new values felt. Shared by the IMM and
-        /// ConfigKit listeners in Start; see the comment there for why the server defers it.
+        /// Re-read the config file and make the new values felt. Shared by the IMM and ConfigKit listeners in Start;
+        /// see the comment there for why the server defers it.
         /// </summary>
         private static void ApplyConfigReload(ICoreAPI api, string savedBy)
         {
@@ -567,10 +575,9 @@ namespace UniversalDisplayLib
 
                 PlacementLimitsPacket rules = ServerRulesPacket();
 
-                // The server reads these rules too, and in singleplayer it shares them with
-                // the client, which still holds the ones it was told on joining. Set them
-                // now so the grid rebuilt below uses the new ones. On a dedicated server
-                // they are simply the server's own config.
+                // The server reads these rules too, and in singleplayer it shares them with the client, which still
+                // holds the ones it was told on joining. Set them now so the grid rebuilt below uses the new ones. On a
+                // dedicated server they are simply the server's own config.
                 ApplyRules(rules);
 
                 foreach (IPlayer p in api.World.AllOnlinePlayers)
@@ -578,9 +585,8 @@ namespace UniversalDisplayLib
                     ServerChannel?.SendPacket(rules, p as IServerPlayer);
                 }
 
-                // The server's own grid is built from the same config, so it needs
-                // the same rebuild - otherwise the two sides swap places and the
-                // SERVER is the one on a stale grid.
+                // The server's own grid is built from the same config, so it needs the same rebuild - otherwise the two
+                // sides swap places and the SERVER is the one on a stale grid.
                 int rebuilt = BlockBehaviorDisplaySurfaces.RebuildAll(api);
                 if (rebuilt >= 0)
                 {
@@ -601,13 +607,15 @@ namespace UniversalDisplayLib
             base.Start(api);
 
             UniversalDisplayLibConfig.Load(api);
+            StackSnap.RegisterChannel(api);
 
             // a display size on an item is not part of what the item IS, so stacks compare without it (see ItemScale)
             if (System.Array.IndexOf(GlobalConstants.IgnoredStackAttributes, ItemScale.AttributeKey) < 0)
                 GlobalConstants.IgnoredStackAttributes = GlobalConstants.IgnoredStackAttributes.Append(ItemScale.AttributeKey).ToArray();
 
-            // The materials come from the Materials Kit (src/Materials, installed by ../Tools/Materials Kit/install-kit.py - do
-            // not edit those files, rerun the script). Its item models leave out our display-surface markers too.
+            // The materials come from the Materials Kit (src/Materials, installed by ../Tools/Materials
+            // Kit/install-kit.py - do not edit those files, rerun the script). Its item models leave out our
+            // display-surface markers too.
             Materials.BlockBehaviorMaterials.ExtraIgnoreElements = block => block.GetBehavior<BlockBehaviorDisplaySurfaces>()?.SurfaceElementNames;
 
             // PICK UP CONFIG CHANGES MADE IN GAME, without a restart. Integrated Mod Manager raises `imm.<modid>` after
@@ -648,11 +656,15 @@ namespace UniversalDisplayLib
             api.Logger.Debug("[UniversalDisplayLib] Config values:");
             api.Logger.Debug("  Animation Speed: {0}", UniversalDisplayLibConfig.Current.AnimationSpeed);
 
-            // The pre-psurface classes are deliberately not registered here. They still
-            // exist under src/legacy/ but are excluded from the build: Window Storage Lib
-            // registers those same class names, and two mods claiming one name collide
-            // if a player has both installed.
+            // The pre-psurface classes are deliberately not registered here. They still exist under src/legacy/ but are
+            // excluded from the build: Window Storage Lib registers those same class names, and two mods claiming one
+            // name collide if a player has both installed.
             api.RegisterBlockClass("BlockUniversalDisplay", typeof(BlockUniversalDisplay));
+            // The old name FIRST: the game names a block entity type by the LAST name registered for it, and a
+            // WorldEdit / schematic import refuses a block entity whose name differs from its block's entityClass
+            // ("There is already ... BEUniversalDisplay, expected BEUniversalDisplay") - every display was pasted
+            // empty. See LEGACY ALIASES.
+            api.RegisterBlockEntityClass("BEWindowDisplay", typeof(BEUniversalDisplay));
             api.RegisterBlockEntityClass("BEUniversalDisplay", typeof(BEUniversalDisplay));
 
             // The name modders type into their own blocktype JSON, so it does not say "Window".
@@ -675,7 +687,7 @@ namespace UniversalDisplayLib
             // Registering a second name against the SAME type costs nothing and means an old content zip and a new one
             // both work against this lib. Do not remove them.
             api.RegisterBlockClass("BlockWindowDisplay", typeof(BlockUniversalDisplay));
-            api.RegisterBlockEntityClass("BEWindowDisplay", typeof(BEUniversalDisplay));
+            // (the BEWindowDisplay alias is registered above, before BEUniversalDisplay - the order matters)
             api.RegisterBlockBehaviorClass("WindowSurfaces", typeof(BlockBehaviorDisplaySurfaces));
         }
 
@@ -686,8 +698,8 @@ namespace UniversalDisplayLib
             => (c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent);
 
         /// <summary>
-        /// Take the server's rules into the shared statics. The client does this when told; the
-        /// server does it on a reload (see ApplyConfigReload). ONE copy of the assignments.
+        /// Take the server's rules into the shared statics. The client does this when told; the server does it on a
+        /// reload (see ApplyConfigReload). ONE copy of the assignments.
         /// </summary>
         private static void ApplyRules(PlacementLimitsPacket packet)
         {
@@ -698,12 +710,12 @@ namespace UniversalDisplayLib
             // 0 = an older lib that does not send them: keep this side's own
             PlacementScale.ServerMinPercent = packet.SizeMinPercent > 0 ? Math.Clamp(packet.SizeMinPercent, 10, 100) : null;
             PlacementScale.ServerMaxPercent = packet.SizeMaxPercent > 0 ? Math.Clamp(packet.SizeMaxPercent, 100, 400) : null;
-            PlacementScale.Local = PlacementScale.Clamp(PlacementScale.Local);
+            if (PlacementScale.Local > 0f) PlacementScale.Local = PlacementScale.Clamp(PlacementScale.Local);
         }
 
         /// <summary>
-        /// The server's rules as they stand right now. ONE builder, used by both the join
-        /// push and the reload push, so the two cannot come to disagree.
+        /// The server's rules as they stand right now. ONE builder, used by both the join push and the reload push, so
+        /// the two cannot come to disagree.
         /// </summary>
         private static PlacementLimitsPacket ServerRulesPacket() => new PlacementLimitsPacket
         {
@@ -719,11 +731,13 @@ namespace UniversalDisplayLib
 
         public override void StartServerSide(ICoreServerAPI api)
         {
-            // Server-side statics survive a world change just as the client ones do — see
-            // ForgetAll for what carries over if this is skipped.
+            // Server-side statics survive a world change just as the client ones do — see ForgetAll for what carries
+            // over if this is skipped.
             PlacementRotation.ForgetAll();
+            StackSnap.StartServer(api);
             PlacementHeight.ForgetAll();
             PlacementScale.ForgetAll();
+            PlacementTilt.ForgetAll();
             MeasuredItemSizes.ForgetAll();
             WornShapeMesh.ForgetAll();
             BlockBehaviorDisplaySurfaces.ForgetDisplayData();
@@ -747,6 +761,19 @@ namespace UniversalDisplayLib
                 .RegisterMessageType<AdjustStoredItemScalePacket>()
                 .RegisterMessageType<FloatMenuOpenPacket>()
                 .RegisterMessageType<FloatTunePacket>()
+                .RegisterMessageType<WindSoundPacket>()
+                .RegisterMessageType<PlacementTiltPacket>()
+                .RegisterMessageType<AdjustStoredItemTiltPacket>()
+                .SetMessageHandler<PlacementTiltPacket>((player, packet) =>
+                    PlacementTilt.Remember(player?.PlayerUID, packet?.Forward ?? 0f, packet?.Sideways ?? 0f))
+                .SetMessageHandler<AdjustStoredItemTiltPacket>((player, packet) =>
+                {
+                    if (packet?.SlotId == null) return;
+                    var pos = new BlockPos(packet.X, packet.Y, packet.Z);
+                    if (!MayEditStoredItem(api, player, pos, packet.SlotId)) return;
+                    if (BEUniversalDisplay.At(api.World.BlockAccessor, pos) is { } be)
+                        be.AdjustStoredItemTilt(packet.SlotId, packet.Sideways, packet.Down, packet.StepDeg, player);
+                })
                 .SetMessageHandler<MeasuredItemSizePacket>(MeasuredItemSizes.Receive)
                 .SetMessageHandler<FloatTunePacket>((player, packet) =>
                 {
@@ -797,13 +824,14 @@ namespace UniversalDisplayLib
                     }
                 });
 
-            // The per-player pending turn / nudge / size go with the player, so a long-running
-            // server does not keep one entry for everyone who ever joined.
+            // The per-player pending turn / nudge / size go with the player, so a long-running server does not keep one
+            // entry for everyone who ever joined.
             api.Event.PlayerDisconnect += byPlayer =>
             {
                 PlacementRotation.Remember(byPlayer?.PlayerUID, 0, pending: false);
                 PlacementHeight.Forget(byPlayer?.PlayerUID);
-                PlacementScale.Remember(byPlayer?.PlayerUID, 1f);
+                PlacementScale.Remember(byPlayer?.PlayerUID, 0f);
+                PlacementTilt.Forget(byPlayer?.PlayerUID);
             };
         }
 
@@ -835,24 +863,37 @@ namespace UniversalDisplayLib
             // The wheel's two modifiers, remappable in Controls . No handler: they only matter while the wheel turns
             // (OnMouseWheel -> HotKeyHeld), and pressing one alone must still sprint / sneak as normal.
             api.Input.RegisterHotKey(TurnHotKey, Lang.Get("universaldisplaylib:hotkey-turn"), GlKeys.ControlLeft, HotkeyType.CharacterControls);
-            api.Input.RegisterHotKey(HeightHotKey, Lang.Get("universaldisplaylib:hotkey-height"), GlKeys.ShiftLeft, HotkeyType.CharacterControls);
-            api.Input.RegisterHotKey(ScaleHotKey, Lang.Get("universaldisplaylib:hotkey-scale"), GlKeys.AltLeft, HotkeyType.CharacterControls);
+            StackSnap.StartClient(api);
+            // CYCLE THE ADJUST MODE: this key pressed while the Turn key is held (Sprint + R by default). Pressed alone
+            // it is not ours - the handler lets it through.
+            api.Input.RegisterHotKey(AdjustModeHotKey, Lang.Get("universaldisplaylib:hotkey-adjustmode"), GlKeys.R, HotkeyType.CharacterControls);
+            api.Input.SetHotKeyHandler(AdjustModeHotKey, _ =>
+            {
+                if (!HotKeyHeld(api, TurnHotKey)) return false;
+                Mode = (AdjustMode)(((int)Mode + 1) % ModeLangKeys.Length);
+                modeHud?.Update();   // the label under the crosshair changes at once
+                return true;
+            });
+
+            // THE MODE BY THE CROSSHAIR while the adjust key is held over something the wheel would adjust
+            // (AdjustModeHud)
+            modeHud = new AdjustModeHud(api, () => HotKeyHeld(api, TurnHotKey) && AdjustTargetUnderAim(api));
+            modeHudTick = api.Event.RegisterGameTickListener(_ => modeHud?.Update(), 50);
 
             // Client-only: guards an IndexOutOfRange crash inside vanilla's own
-            // BlockBehaviorDisplay.placingItemsPreview, which our three-surface blocks
-            // make reachable. See VanillaDisplayBoundsPatch for the mechanism.
+            // BlockBehaviorDisplay.placingItemsPreview, which our three-surface blocks make reachable. See
+            // VanillaDisplayBoundsPatch for the mechanism.
             VanillaDisplayBoundsPatch.Apply(api);
 
             // Item boxes from what is visible, not from see-through sheet
             VisibleExtent.Start(api);
 
-            // No R key: sprint + mouse wheel turns an item. The lang entry `placement-rotation` is still read by the
-            // info-panel fallback in BEUniversalDisplay.GetBlockInfo.
+            // R is the adjust-mode key (with the Turn key held - see AdjustModeHotKey). The lang entry
+            // `placement-rotation` is still read by the info-panel fallback in BEUniversalDisplay.GetBlockInfo.
 
-            // Show the footprint outline on demand, whatever PlacementBox is set to. For
-            // lining something up precisely without going to the config and back — the
-            // setting is the preference, this is "show me while I do this", so it is not
-            // persisted and returns to the configured behaviour next session.
+            // Show the footprint outline on demand, whatever PlacementBox is set to. For lining something up precisely
+            // without going to the config and back — the setting is the preference, this is "show me while I do this",
+            // so it is not persisted and returns to the configured behaviour next session.
             api.Input.RegisterHotKey("windowdisplaybox", "Window Display: show placement outline",
                 GlKeys.B, HotkeyType.CharacterControls);
             api.Input.SetHotKeyHandler("windowdisplaybox", _ =>
@@ -867,44 +908,43 @@ namespace UniversalDisplayLib
                 return true;
             });
 
-            // Sprint + mouse wheel — the ONLY way to turn an item, held or placed, since the
-            // R key went. Free rotation is why: 24 presses to get round at the default 15°,
-            // against one gesture that also goes both ways.
+            // Sprint + mouse wheel — the ONLY way to turn an item, held or placed, since the R key went. Free rotation
+            // is why: 24 presses to get round at the default 15°, against one gesture that also goes both ways.
             //
-            // A NAMED handler, not a lambda, so Dispose can unsubscribe it. An anonymous
-            // subscription with no matching -= accumulates if this mod system is ever set up
-            // twice in one process, and the symptom would be the wheel turning an item two
-            // or three steps per notch after rejoining a world.
+            // A NAMED handler, not a lambda, so Dispose can unsubscribe it. An anonymous subscription with no matching
+            // -= accumulates if this mod system is ever set up twice in one process, and the symptom would be the wheel
+            // turning an item two or three steps per notch after rejoining a world.
             capi = api;
             api.Event.MouseWheelMove += OnMouseWheel;
 
             // Both named handlers with a matching -= in Dispose, for the reason above.
             api.Event.AfterActiveSlotChanged += OnActiveSlotChanged;
 
-            // Client-side statics survive leaving a world, so they are cleared here rather
-            // than left holding the last world's state: a pending placement angle would
-            // otherwise carry over into a new world, and the outline override would still be
-            // on with nothing having toggled it.
+            // Client-side statics survive leaving a world, so they are cleared here rather than left holding the last
+            // world's state: a pending placement angle would otherwise carry over into a new world, and the outline
+            // override would still be on with nothing having toggled it.
             PlacementRotation.Local = 0;
                 PlacementRotation.LocalPending = false;
             PlacementHeight.Local = 0f;
 
-            // A static outlives a world, and the next server is not necessarily this one.
-            // Null means "not told yet", which falls back to our own config.
+            // A static outlives a world, and the next server is not necessarily this one. Null means "not told yet",
+            // which falls back to our own config.
             PlacementHeight.ServerLimit = null;
             PlacementScale.ServerMinPercent = null;
             PlacementScale.ServerMaxPercent = null;
-            PlacementScale.Local = 1f;
+            PlacementScale.Local = 0f;
+            PlacementTilt.LocalForward = PlacementTilt.LocalSideways = 0f;
+            Mode = AdjustMode.Turn;
             ServerRules.Forget();
             BlockBehaviorDisplaySurfaces.ForceFootprintBox = false;
             BEUniversalDisplay.LiveClientInstances.Clear();
             BEUniversalDisplay.ForgetBlockLookups();
             DisplaySoundHandler.ResetShared();
 
-            // The size editor's state, both halves. Carrying either into a new world would
-            // mean items silently sized from the last one, and a mode left on that nothing
-            // visibly switched on — the same class of fault as the four statics found by the
-            // audit. The overrides are session-only by design; this is where the session ends.
+            // The size editor's state, both halves. Carrying either into a new world would mean items silently sized
+            // from the last one, and a mode left on that nothing visibly switched on — the same class of fault as the
+            // four statics found by the audit. The overrides are session-only by design; this is where the session
+            // ends.
             TuningFiles.SizesDirty = false;
             BlockBehaviorDisplaySurfaces.SizeOverrides.Clear();
             BlockBehaviorDisplaySurfaces.ForgetDisplayData();
@@ -913,29 +953,28 @@ namespace UniversalDisplayLib
 
             TuningFiles.ResetSession();
 
-            // The folder and file exist from startup, not from the first tuned item, so they
-            // can be found and opened before there is anything in them.
+            // The folder and file exist from startup, not from the first tuned item, so they can be found and opened
+            // before there is anything in them.
             TuningFiles.EnsureFile(api);
 
-            // The tuner window. A CHAT COMMAND rather than a hotkey: it is opened
-            // occasionally and deliberately, where the K cycle is the quick in-passing nudge,
-            // and a command costs no key binding in a list players scroll through.
+            // The tuner window. A CHAT COMMAND rather than a hotkey: it is opened occasionally and deliberately, where
+            // the K cycle is the quick in-passing nudge, and a command costs no key binding in a list players scroll
+            // through.
             tuner = new GuiDialogItemTuner(api);
             api.ChatCommands.Create("udedit")
                 .WithDescription("Open the Window Display item tuner (box size and transform)")
                 .HandleWith(_ =>
                 {
-                    // Opens with NOTHING targeted rather than refusing, so an empty window
-                    // explains itself. Refusing is how the size file looked broken when it
-                    // simply had nothing to say yet.
+                    // Opens with NOTHING targeted rather than refusing, so an empty window explains itself. Refusing is
+                    // how the size file looked broken when it simply had nothing to say yet.
                     tuner.TryOpen();
                     return TextCommandResult.Success();
                 });
 
             RegisterTransformEditor(api);
 
-            // A see-through copy of the held item inside the outline box. The ONLY per-frame
-            // renderer in the mod, so it is behind a config switch and unregisters cleanly.
+            // A see-through copy of the held item inside the outline box. The ONLY per-frame renderer in the mod, so it
+            // is behind a config switch and unregisters cleanly.
             if (UniversalDisplayLibConfig.Current?.PlacementGhost == true)
             {
                 ghostRenderer = new PlacementGhostRenderer(api);
@@ -958,6 +997,18 @@ namespace UniversalDisplayLib
                 // the levitating display's menu - last, in the same order as the server's list
                 .RegisterMessageType<FloatMenuOpenPacket>()
                 .RegisterMessageType<FloatTunePacket>()
+                // the wind's creaks and rattles, played here at this player's volume - last, in the same order as the
+                // server's list
+                .RegisterMessageType<WindSoundPacket>()
+                // the tilt (ItemTilt) - last, in the same order as the server's list
+                .RegisterMessageType<PlacementTiltPacket>()
+                .RegisterMessageType<AdjustStoredItemTiltPacket>()
+                .SetMessageHandler<PlacementTiltPacket>(packet =>
+                {
+                    PlacementTilt.LocalForward = PlacementTilt.Normalise(packet?.Forward ?? 0f);
+                    PlacementTilt.LocalSideways = PlacementTilt.Normalise(packet?.Sideways ?? 0f);
+                })
+                .SetMessageHandler<WindSoundPacket>(packet => WindSounds.Play(api, packet))
                 .SetMessageHandler<FloatMenuOpenPacket>(packet =>
                 {
                     if (packet?.SpotId == null) return;
@@ -974,9 +1025,9 @@ namespace UniversalDisplayLib
 
                     ApplyRules(packet);
 
-                    // The grid was built at block load, before we knew any of this, so the
-                    // value alone changes nothing - it has to be rebuilt. Returns -1 and does
-                    // no work when it already matches, which is the usual case.
+                    // The grid was built at block load, before we knew any of this, so the value alone changes nothing
+                    // - it has to be rebuilt. Returns -1 and does no work when it already matches, which is the usual
+                    // case.
                     int rebuilt = BlockBehaviorDisplaySurfaces.RebuildAll(api);
                     if (rebuilt >= 0)
                     {
@@ -996,7 +1047,7 @@ namespace UniversalDisplayLib
                 .SetMessageHandler<PlacementHeightPacket>(packet =>
                     PlacementHeight.Local = PlacementHeight.Clamp(packet?.Voxels ?? 0f))
                 .SetMessageHandler<PlacementScalePacket>(packet =>
-                    PlacementScale.Local = PlacementScale.Clamp(packet?.Scale ?? 1f));
+                    PlacementScale.Local = (packet?.Scale ?? 0f) > 0f ? PlacementScale.Clamp(packet.Scale) : 0f);
         }
 
         /// <summary>
@@ -1012,9 +1063,8 @@ namespace UniversalDisplayLib
         /// </summary>
         private static void RegisterTransformEditor(ICoreClientAPI api)
         {
-            // The editor's tab strip is fixed width and every mod registering a transform
-            // competes for it, so the title is short on purpose — long ones overflow and the
-            // tab renders invisible until hovered.
+            // The editor's tab strip is fixed width and every mod registering a transform competes for it, so the title
+            // is short on purpose — long ones overflow and the tab renders invisible until hovered.
             if (!GuiDialogTransformEditor.extraTransforms.Any(
                     x => x.AttributeName == BlockBehaviorDisplaySurfaces.TransformTarget))
             {
@@ -1038,13 +1088,12 @@ namespace UniversalDisplayLib
                 if (data is not TreeAttribute tree) return;
                 if (tree.GetString("target") != BlockBehaviorDisplaySurfaces.TransformTarget) return;
 
-                // Written to the collectible ONCE — it is shared by every stack of that
-                // item, so doing it per window was always redundant work.
+                // Written to the collectible ONCE — it is shared by every stack of that item, so doing it per window
+                // was always redundant work.
                 //
-                // The write itself lives beside HandleGetTransform rather than here, so the
-                // two cannot disagree about which entry they are editing. They did: the get
-                // side resolved the category from the aimed window while this side hardcoded
-                // the default, and every shipped marker declares `-windowdisplay` — so the
+                // The write itself lives beside HandleGetTransform rather than here, so the two cannot disagree about
+                // which entry they are editing. They did: the get side resolved the category from the aimed window
+                // while this side hardcoded the default, and every shipped marker declares `-windowdisplay` — so the
                 // editor read `displayable.windowdisplay` and wrote `displayable.shelf`.
                 BlockBehaviorDisplaySurfaces.HandleSetTransform(api, tree);
 
@@ -1054,8 +1103,8 @@ namespace UniversalDisplayLib
                     be.ApplyTransformEdit();
                 }
 
-                // Read the applied value straight back out and write it to item-transforms.txt,
-                // so the numbers never have to be copied off the dialog by hand.
+                // Read the applied value straight back out and write it to item-transforms.txt, so the numbers never
+                // have to be copied off the dialog by hand.
                 TuningFiles.RecordTransformEdit(api);
             }, 0.5, "onsettransform");
         }
@@ -1085,12 +1134,29 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Handles one wheel notch, and reports whether it was ours to handle — which is
-        /// also the gate on consuming the event. Without that gate the mod would swallow
-        /// sprint+wheel everywhere in the world, so this answers NO for anything that is
-        /// not one of our surfaces.
+        /// Handles one wheel notch, and reports whether it was ours to handle — which is also the gate on consuming the
+        /// event. Without that gate the mod would swallow sprint+wheel everywhere in the world, so this answers NO for
+        /// anything that is not one of our surfaces.
         /// </summary>
-        /// <summary>Held item + an aim another mod would start a display block on (PlacementGhostRenderer.BareGhostSources).</summary>
+        /// <summary>
+        /// Held item + an aim another mod would start a display block on (PlacementGhostRenderer.BareGhostSources).
+        /// </summary>
+        /// <summary>
+        /// Client: the aim is on something Sprint + wheel would adjust - a display, an item on one, or a placing ghost.
+        /// </summary>
+        internal static bool AdjustTargetUnderAim(ICoreClientAPI api)
+        {
+            IPlayer player = api?.World?.Player;
+            if (player == null) return false;
+            if (BEUniversalDisplay.ChisellingToolsHeld(player.InventoryManager?.ActiveHotbarSlot, player)) return false;
+            BlockSelection sel = BEUniversalDisplay.WindowSelection(api.World.BlockAccessor, player.CurrentBlockSelection);
+            if (sel == null) return false;
+            Block block = api.World.BlockAccessor.GetBlock(sel.Position);
+            if (block?.GetBehavior<BlockBehaviorDisplaySurfaces>() != null
+                || BEUniversalDisplay.At(api.World.BlockAccessor, sel.Position)?.SurfaceBehavior != null) return true;
+            return AimsAtBareGhost(api, sel, out _);
+        }
+
         private static bool AimsAtBareGhost(ICoreClientAPI api, BlockSelection sel, out float angle)
         {
             angle = 0;
@@ -1148,14 +1214,12 @@ namespace UniversalDisplayLib
                     RotatePlacement(api, forward ? 1 : -1, angle);
                     return true;
                 }
-                // A locked chiselled design does not turn. Said here rather than server-side
-                // because only the client can raise an ingame error; the REFUSAL still lives
-                // in BEUniversalDisplay.RotateStoredItem, which is what a hand-made packet
-                // would meet. This is the message, not the guard.
+                // A locked chiselled design does not turn. Said here rather than server-side because only the client
+                // can raise an ingame error; the REFUSAL still lives in BEUniversalDisplay.RotateStoredItem, which is
+                // what a hand-made packet would meet. This is the message, not the guard.
                 //
-                // Returns TRUE: the notch was ours and was handled, so the wheel must still
-                // be consumed or it falls through to the hotbar and the player's held slot
-                // changes every time they try.
+                // Returns TRUE: the notch was ours and was handled, so the wheel must still be consumed or it falls
+                // through to the hotbar and the player's held slot changes every time they try.
                 if (BEUniversalDisplay.At(api.World.BlockAccessor, sel.Position) is { } be
                     && be.IsSlotLocked(loc.Encoded))
                 {
@@ -1164,9 +1228,8 @@ namespace UniversalDisplayLib
                     return true;
                 }
 
-                // Turning something already on the sill is server state, so it travels as a
-                // packet. Sent without waiting for the wrench's usual interaction path,
-                // which a wheel notch never enters.
+                // Turning something already on the sill is server state, so it travels as a packet. Sent without
+                // waiting for the wrench's usual interaction path, which a wheel notch never enters.
                 ClientChannel?.SendPacket(new RotateStoredItemPacket
                 {
                     X = sel.Position.X,
@@ -1175,8 +1238,8 @@ namespace UniversalDisplayLib
                     SlotId = loc.Encoded,
                     Reverse = !forward,
 
-                    // THIS player's step, so turning something already on the shelf moves it
-                    // by the same amount as turning the ghost does.
+                    // THIS player's step, so turning something already on the shelf moves it by the same amount as
+                    // turning the ghost does.
                     StepDeg = PlacementRotation.Step,
                 });
                 return true;
@@ -1193,9 +1256,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Steps the pending height nudge and tells the server, for the same reason
-        /// <see cref="RotatePlacement"/> does — the server places from what it was last
-        /// told, and the placement interaction carries no room for the value.
+        /// Steps the pending height nudge and tells the server, for the same reason <see cref="RotatePlacement"/> does
+        /// — the server places from what it was last told, and the placement interaction carries no room for the value.
         /// </summary>
         private static void AdjustPlacementHeight(ICoreClientAPI api, int direction)
         {
@@ -1204,9 +1266,8 @@ namespace UniversalDisplayLib
 
             ClientChannel?.SendPacket(new PlacementHeightPacket { Voxels = PlacementHeight.Local });
 
-            // Said in words only when the ghost is off, matching the rotation rule: with the
-            // ghost on you can see the item move, and with it off nothing else shows the
-            // nudge at all.
+            // Said in words only when the ghost is off, matching the rotation rule: with the ghost on you can see the
+            // item move, and with it off nothing else shows the nudge at all.
             if (UniversalDisplayLibConfig.Current?.PlacementGhost != true)
             {
                 api?.TriggerIngameError(api, "windowdisplayheight",
@@ -1215,9 +1276,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// One wheel notch of height, and whether it was ours — the same gate as
-        /// <see cref="TryWheelRotate"/>, so sneak+wheel is never swallowed away from one of
-        /// our surfaces.
+        /// One wheel notch of height, and whether it was ours — the same gate as <see cref="TryWheelRotate"/>, so
+        /// sneak+wheel is never swallowed away from one of our surfaces.
         /// </summary>
         private static bool TryWheelHeight(ICoreClientAPI api, bool up)
         {
@@ -1253,8 +1313,8 @@ namespace UniversalDisplayLib
                     AdjustPlacementHeight(api, up ? 1 : -1);
                     return true;
                 }
-                // The nudge half of the lock message — see TryWheelRotate for why it is said
-                // on this side and enforced on the other.
+                // The nudge half of the lock message — see TryWheelRotate for why it is said on this side and enforced
+                // on the other.
                 if (BEUniversalDisplay.At(api.World.BlockAccessor, sel.Position) is { } be
                     && be.IsSlotLocked(loc.Encoded))
                 {
@@ -1263,8 +1323,8 @@ namespace UniversalDisplayLib
                     return true;
                 }
 
-                // Moving something already on the sill is server state, so it travels as a
-                // packet, exactly as turning one does.
+                // Moving something already on the sill is server state, so it travels as a packet, exactly as turning
+                // one does.
                 ClientChannel?.SendPacket(new AdjustStoredItemHeightPacket
                 {
                     X = sel.Position.X,
@@ -1287,10 +1347,76 @@ namespace UniversalDisplayLib
             return true;
         }
 
+        /// <summary>Steps the pending tilt and tells the server, as AdjustPlacementScale does.</summary>
+        private static void AdjustPlacementTilt(ICoreClientAPI api, int direction, bool sideways)
+        {
+            int step = direction * PlacementTilt.Step;
+            if (sideways) PlacementTilt.LocalSideways = PlacementTilt.Normalise(PlacementTilt.LocalSideways + step);
+            else PlacementTilt.LocalForward = PlacementTilt.Normalise(PlacementTilt.LocalForward + step);
+            ClientChannel?.SendPacket(new PlacementTiltPacket { Forward = PlacementTilt.LocalForward, Sideways = PlacementTilt.LocalSideways });
+            api?.TriggerIngameError(api, "windowdisplaytilt", Lang.Get("universaldisplaylib:placement-tilt",
+                (int)Math.Round(PlacementTilt.LocalForward), (int)Math.Round(PlacementTilt.LocalSideways)));
+        }
+
+        /// <summary>
+        /// One wheel notch of tilt - the gate and the split of <see cref="TryWheelScale"/>: an item already there is
+        /// tilted by packet (server state), a pad or bare ground tilts what is about to be placed.
+        /// </summary>
+        private static bool TryWheelTilt(ICoreClientAPI api, bool up, bool sideways)
+        {
+            if (BEUniversalDisplay.ChisellingToolsHeld(api.World.Player?.InventoryManager?.ActiveHotbarSlot, api.World.Player)) return false;
+            BlockSelection sel = BEUniversalDisplay.WindowSelection(api.World.BlockAccessor, api.World.Player?.CurrentBlockSelection);
+            if (sel == null) return false;
+
+            Block block = api.World.BlockAccessor.GetBlock(sel.Position);
+            DisplaySlotId loc = DisplaySlotId.Decode(sel.SelectionBoxId);
+            if ((block?.GetBehavior<BlockBehaviorDisplaySurfaces>() == null
+                 && BEUniversalDisplay.At(api.World.BlockAccessor, sel.Position)?.SurfaceBehavior == null) || loc == null)
+            {
+                if (!AimsAtBareGhost(api, sel, out _)) return false;
+                AdjustPlacementTilt(api, up ? 1 : -1, sideways);
+                return true;
+            }
+
+            if (loc.IsPlacedItem)
+            {
+                var targetDisplay = BEUniversalDisplay.At(api.World.BlockAccessor, sel.Position);
+                var pendingHeld = api.World.Player?.InventoryManager?.ActiveHotbarSlot;
+                if (WheelTargetsHeldPreview(targetDisplay, sel, pendingHeld, out _))
+                {
+                    AdjustPlacementTilt(api, up ? 1 : -1, sideways);
+                    return true;
+                }
+                if (targetDisplay != null && targetDisplay.IsSlotLocked(loc.Encoded))
+                {
+                    api.TriggerIngameError(api, "displaylocked", Lang.Get("universaldisplaylib:item-locked"));
+                    return true;
+                }
+                ClientChannel?.SendPacket(new AdjustStoredItemTiltPacket
+                {
+                    X = sel.Position.X, Y = sel.Position.Y, Z = sel.Position.Z,
+                    SlotId = loc.Encoded,
+                    Sideways = sideways,
+                    Down = !up,
+                    StepDeg = PlacementTilt.Step,
+                });
+                return true;
+            }
+
+            ItemSlot held = api.World.Player?.Entity?.RightHandItemSlot;
+            if (held == null || held.Empty) return false;
+            AdjustPlacementTilt(api, up ? 1 : -1, sideways);
+            return true;
+        }
+
         /// <summary>Steps the pending size and tells the server, as AdjustPlacementHeight does.</summary>
         private static void AdjustPlacementScale(ICoreClientAPI api, int direction)
         {
-            PlacementScale.Local = PlacementScale.Clamp(PlacementScale.Local + direction * PlacementScale.Step);
+            // from where it is now: the size already wound up, else the held item's own / its kind's remembered size
+            float from = PlacementScale.Local > 0f
+                ? PlacementScale.Local
+                : ItemScale.BaseSize(api.World.Player, api.World.Player?.Entity?.RightHandItemSlot?.Itemstack);
+            PlacementScale.Local = PlacementScale.Clamp(from + direction * PlacementScale.Step);
             ClientChannel?.SendPacket(new PlacementScalePacket { Scale = PlacementScale.Local });
             api?.TriggerIngameError(api, "windowdisplayscale",
                 Lang.Get("universaldisplaylib:placement-scale", (int)Math.Round(PlacementScale.Local * 100f)));
@@ -1347,8 +1473,8 @@ namespace UniversalDisplayLib
 
         public override void Dispose()
         {
-            // Unsubscribe what was subscribed. Hotkey handlers replace by name, but an
-            // event += and a RegisterRenderer both have to be undone by hand.
+            // Unsubscribe what was subscribed. Hotkey handlers replace by name, but an event += and a RegisterRenderer
+            // both have to be undone by hand.
             if (capi != null)
             {
                 // Last chance to save tuned sizes when leaving the world with an axis still selected; see
@@ -1356,6 +1482,8 @@ namespace UniversalDisplayLib
                 if (TuningFiles.SizesDirty) TuningFiles.Save(capi, announce: false);
 
                 capi.Event.MouseWheelMove -= OnMouseWheel;
+                if (modeHudTick != 0) capi.Event.UnregisterGameTickListener(modeHudTick);
+                modeHudTick = 0;
                 capi.Event.AfterActiveSlotChanged -= OnActiveSlotChanged;
                 VisibleExtent.Stop();
 
@@ -1373,18 +1501,20 @@ namespace UniversalDisplayLib
                     capi.Event.UnregisterRenderer(ghostRenderer, EnumRenderStage.Opaque);
                 }
 
-                // Closing it also unregisters its retarget tick listener, which OnGuiClosed
-                // owns. Leaving it open across a world change would leave that listener
-                // running against a dead world.
+                // Closing it also unregisters its retarget tick listener, which OnGuiClosed owns. Leaving it open
+                // across a world change would leave that listener running against a dead world.
                 if (tuner?.IsOpened() == true) tuner.TryClose();
                 tuner = null;
 
                 capi = null;
             }
 
-            // Explicit: the renderer owns uploaded GPU meshes, and a leaked MeshRef is a
-            // crash source rather than merely untidy.
+            // Explicit: the renderer owns uploaded GPU meshes, and a leaked MeshRef is a crash source rather than
+            // merely untidy.
             ghostRenderer?.Dispose();
+            modeHud?.TryClose();
+            modeHud?.Dispose();
+            modeHud = null;
             ghostRenderer = null;
 
             VanillaDisplayBoundsPatch.Remove();

@@ -7,25 +7,27 @@ using Vintagestory.API.Common;
 namespace UniversalDisplayLib.Materials
 {
     /// <summary>
-    /// MATERIAL RECIPES - ONE RECIPE PER PIECE, ANY MATERIAL.
-    /// A named wildcard (<c>"name": "framewood"</c>) makes the game write one recipe per variant, and with two names one per
-    /// PAIR (vsapi RecipeBase.GenerateRecipesForAllIngredientCombinations) - ~27,000 for Wooden Display Shelves with the
-    /// wood mods, and the vanilla grid tests them all on every change. An UNNAMED wildcard is never expanded, and
-    /// WildcardUtil.Match accepts <c>*</c> as the domain, so <c>"*:plank-*"</c> is ONE recipe that takes every mod's planks.
-    /// The recipe says which grid letters are which material kind:
-    /// <code>"ingredients": { "F": { "type": "item", "code": "*:plank-*" }, "S": { "type": "item", "code": "*:plank-*" } },
-    /// "attributes": { "materials": { "F": "framewood", "S": "standwood" } }</code>   (KitSettings.RecipeKey)
-    /// and the kit works out the rest: <see cref="SameMaterialsPatch"/> lets the recipe match only when every letter's
-    /// items are ONE material of its kind (listed in the materials files, or answered by its <c>*</c> entry), and writes
-    /// those materials as the output's <c>types</c> when it is made (GenerateOutputStack - the grid preview, the craft and
-    /// the handbook's output picture all go through it). Recipe attributes reach clients (vsapi RecipeBase.ToBytes).
-    /// Works for any output of this mod with the materials behaviour, block or item.
+    /// MATERIAL RECIPES - ONE RECIPE PER PIECE, ANY MATERIAL. A named wildcard (<c>"name": "framewood"</c>) makes the
+    /// game write one recipe per variant, and with two names one per PAIR (vsapi
+    /// RecipeBase.GenerateRecipesForAllIngredientCombinations) - ~27,000 for Wooden Display Shelves with the wood mods,
+    /// and the vanilla grid tests them all on every change. An UNNAMED wildcard is never expanded, and
+    /// WildcardUtil.Match accepts <c>*</c> as the domain, so <c>"*:plank-*"</c> is ONE recipe that takes every mod's
+    /// planks. The recipe says which grid letters are which material kind: <code>"ingredients": { "F": { "type":
+    /// "item", "code": "*:plank-*" }, "S": { "type": "item", "code": "*:plank-*" } }, "attributes": { "materials": {
+    /// "F": "framewood", "S": "standwood" } }</code>   (KitSettings.RecipeKey) and the kit works out the rest: <see
+    /// cref="SameMaterialsPatch"/> lets the recipe match only when every letter's items are ONE material of its kind
+    /// (listed in the materials files, or answered by its <c>*</c> entry), and writes those materials as the output's
+    /// <c>types</c> when it is made (GenerateOutputStack - the grid preview, the craft and the handbook's output
+    /// picture all go through it). Recipe attributes reach clients (vsapi RecipeBase.ToBytes). Works for any output of
+    /// this mod with the materials behaviour, block or item.
     /// </summary>
     public static class MaterialRecipes
     {
         public const string Key = KitSettings.RecipeKey;
 
-        /// <summary>Set by MaterialsSystem.Start - for the rare error in a Harmony postfix, which has no api of its own.</summary>
+        /// <summary>
+        /// Set by MaterialsSystem.Start - for the rare error in a Harmony postfix, which has no api of its own.
+        /// </summary>
         internal static ILogger Logger;
 
         private static readonly ConditionalWeakTable<GridRecipe, Dictionary<string, string>> letters = new();
@@ -44,13 +46,18 @@ namespace UniversalDisplayLib.Materials
             });
         }
 
-        /// <summary>For a handbook copy of a recipe: the same letters as the original (a clone may not carry the attributes).</summary>
+        /// <summary>
+        /// For a handbook copy of a recipe: the same letters as the original (a clone may not carry the attributes).
+        /// </summary>
         internal static void Remember(GridRecipe copy, Dictionary<string, string> map)
         {
             if (copy != null && map != null) letters.AddOrUpdate(copy, map);
         }
 
-        /// <summary>The materials this grid gives, kind -> code, or null if a letter holds no material of its kind or two of them.</summary>
+        /// <summary>
+        /// The materials this grid gives, kind -> code, or null if a letter holds no material of its kind or two of
+        /// them.
+        /// </summary>
         public static Dictionary<string, string> ReadGrid(GridRecipe recipe, ItemSlot[] slots, int gridWidth, string domain)
         {
             var map = LettersOf(recipe);
@@ -71,8 +78,8 @@ namespace UniversalDisplayLib.Materials
         }
 
         /// <summary>
-        /// Which grid stack stands in which recipe cell: the first placement where every cell's ingredient is satisfied (the
-        /// game already said the recipe matches). Shapeless: each stack to the first unused cell it satisfies.
+        /// Which grid stack stands in which recipe cell: the first placement where every cell's ingredient is satisfied
+        /// (the game already said the recipe matches). Shapeless: each stack to the first unused cell it satisfies.
         /// </summary>
         private static IEnumerable<(string letter, ItemStack stack)> CellsOf(GridRecipe recipe, ItemSlot[] slots, int gridWidth)
         {

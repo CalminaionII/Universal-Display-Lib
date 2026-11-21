@@ -64,7 +64,9 @@ namespace UniversalDisplayLib.OptionalDisplays
                 SafePatch.On(help, "BlockChisel.GetPlacedBlockInteractionHelp").Before(me, nameof(HelpPrefix)));
         }
 
-        /// <summary>Client: the local player's aim at <paramref name="pos"/>, as the pile behind a guest box sees it - or null.</summary>
+        /// <summary>
+        /// Client: the local player's aim at <paramref name="pos"/>, as the pile behind a guest box sees it - or null.
+        /// </summary>
         static BlockSelection LocalAim(IWorldAccessor world, BlockPos pos)
         {
             if (world?.Side != EnumAppSide.Client || pos == null) return null;

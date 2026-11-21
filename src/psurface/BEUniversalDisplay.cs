@@ -50,34 +50,30 @@ namespace UniversalDisplayLib
         public Dictionary<string, float> customRotationDegBySlot;
 
         /// <summary>
-        /// Per-slot height nudges in VOXELS, away from where the item would rest on its own.
-        /// Absent means 0, so everything placed before this existed is unaffected.
+        /// Per-slot height nudges in VOXELS, away from where the item would rest on its own. Absent means 0, so
+        /// everything placed before this existed is unaffected.
         ///
-        /// Keyed by SLOT like the angles, but it does NOT travel with the item when a stack
-        /// collapses — it is CLEARED. A nudge is relative to what the item was resting on,
-        /// so it stops meaning anything once that is taken away. See the collapse loop in
-        /// <c>TryTake</c> for the full reasoning; this is the one place height deliberately
+        /// Keyed by SLOT like the angles, but it does NOT travel with the item when a stack collapses — it is CLEARED.
+        /// A nudge is relative to what the item was resting on, so it stops meaning anything once that is taken away.
+        /// See the collapse loop in <c>TryTake</c> for the full reasoning; this is the one place height deliberately
         /// behaves differently from rotation, and the difference is not an oversight.
         /// </summary>
         public Dictionary<string, float> customHeightBySlot;
 
         /// <summary>
-        /// The ONE slot per surface holding a locked chiselled design: surface index → slot id.
-        /// Absent means that surface has nothing locked yet.
+        /// The ONE slot per surface holding a locked chiselled design: surface index → slot id. Absent means that
+        /// surface has nothing locked yet.
         ///
-        /// Claimed by the FIRST chiselled block placed on a surface the block lists in
-        /// <c>lockChiselledSurfaces</c>, and never reassigned while that slot still holds it.
-        /// Everything chiselled placed AFTERWARDS stays takeable — the structural piece is the
-        /// one you fit first, later ones are decoration.
+        /// Claimed by the FIRST chiselled block placed on a surface the block lists in <c>lockChiselledSurfaces</c>,
+        /// and never reassigned while that slot still holds it. Everything chiselled placed AFTERWARDS stays takeable —
+        /// the structural piece is the one you fit first, later ones are decoration.
         ///
-        /// Recorded rather than derived, which is the whole reason this is stored state: "is
-        /// this a chiselled block on a locked surface" can be answered from the world at any
-        /// time, but "was it the first" cannot.
+        /// Recorded rather than derived, which is the whole reason this is stored state: "is this a chiselled block on
+        /// a locked surface" can be answered from the world at any time, but "was it the first" cannot.
         ///
-        /// TRAVELS WITH THE ITEM when a stack collapses, like the angle and unlike the nudge —
-        /// see the collapse loop in <c>TryTake</c>. A locked design sitting above a takeable
-        /// item moves down when that item is removed, and the recorded id has to move with it
-        /// or the lock is left pointing at a slot the design has left.
+        /// TRAVELS WITH THE ITEM when a stack collapses, like the angle and unlike the nudge — see the collapse loop in
+        /// <c>TryTake</c>. A locked design sitting above a takeable item moves down when that item is removed, and the
+        /// recorded id has to move with it or the lock is left pointing at a slot the design has left.
         /// </summary>
         public Dictionary<int, string> lockedSlotBySurface;
         public Dictionary<string, float[]> TfMatrices = new Dictionary<string, float[]>();
@@ -102,9 +98,9 @@ namespace UniversalDisplayLib
         private Cuboidf[] _collisionBoxes;
 
         /// <summary>
-        /// Which grid generation the cached boxes were built against. When the placement
-        /// grid is rebuilt - PrecisePlacement changing - this no longer matches and the
-        /// boxes are regenerated on next use. See BlockBehaviorDisplaySurfaces.GridGeneration.
+        /// Which grid generation the cached boxes were built against. When the placement grid is rebuilt -
+        /// PrecisePlacement changing - this no longer matches and the boxes are regenerated on next use. See
+        /// BlockBehaviorDisplaySurfaces.GridGeneration.
         /// </summary>
         private int _boxesGeneration = -1;
 
@@ -113,10 +109,9 @@ namespace UniversalDisplayLib
         private byte[] _cachedLightHsv;
         private bool _removed;
 
-        // What the current AnimatableRenderer was actually built for. Rotation is
-        // baked in at renderer construction and ExchangeBlock keeps the existing
-        // block entity, so neither a placement nor a swap can be detected by
-        // watching for a *change* — we have to compare against what was built.
+        // What the current AnimatableRenderer was actually built for. Rotation is baked in at renderer construction and
+        // ExchangeBlock keeps the existing block entity, so neither a placement nor a swap can be detected by watching
+        // for a *change* — we have to compare against what was built.
         private string _animatorShapeKey;
         private float _animatorAngleRad = float.NaN;
         private int _meshBlockId = -1;
@@ -141,20 +136,24 @@ namespace UniversalDisplayLib
         protected ConcurrentDictionary<string, MeshData> MeshCache =>
             ObjectCacheUtil.GetOrCreate(Api, "universaldisplaylib-itemmeshes", () => new ConcurrentDictionary<string, MeshData>());
 
-        /// <summary>MeshCache keys whose mesh is the item's ordinary model, drawn while its own mesh source had nothing yet.</summary>
+        /// <summary>
+        /// MeshCache keys whose mesh is the item's ordinary model, drawn while its own mesh source had nothing yet.
+        /// </summary>
         ConcurrentDictionary<string, byte> StandInMeshes =>
             ObjectCacheUtil.GetOrCreate(Api, "universaldisplaylib-itemmeshes-standin", () => new ConcurrentDictionary<string, byte>());
 
-        /// <summary>Whether this slot's cached mesh is a stand-in, so its measured size is only kept until the real one.</summary>
+        /// <summary>
+        /// Whether this slot's cached mesh is a stand-in, so its measured size is only kept until the real one.
+        /// </summary>
         bool IsStandInMesh(ItemSlot slot) => StandInMeshes.ContainsKey(GetItemMeshCacheKey(slot));
 
         /// <summary>
-        /// Defaults to true. A group with no openFrameBox/closedFrameBox already cannot
-        /// toggle, so styles that are purely static need no attribute — this flag is only
-        /// needed to seal a window that *does* have openable pane groups.
+        /// Defaults to true. A group with no openFrameBox/closedFrameBox already cannot toggle, so styles that are
+        /// purely static need no attribute — this flag is only needed to seal a window that *does* have openable pane
+        /// groups.
         ///
-        /// Note it gates the whole block: setting it false stops every pane, including
-        /// any sealsRoom:false interior door.
+        /// Note it gates the whole block: setting it false stops every pane, including any sealsRoom:false interior
+        /// door.
         /// </summary>
         public bool CanOpen => Block?.Attributes?["canOpen"].AsBool(true) ?? true;
 
@@ -240,42 +239,43 @@ namespace UniversalDisplayLib
                 return;
             }
 
-            // NOTE: deliberately not subscribing to inv.SlotModified.
-            // InventoryInfinite overrides DidModifyItemSlot to an empty method, so
-            // SlotModified never fires for this inventory type. Content changes are
-            // signalled explicitly through OnContentsChanged() instead.
+            // NOTE: deliberately not subscribing to inv.SlotModified. InventoryInfinite overrides DidModifyItemSlot to
+            // an empty method, so SlotModified never fires for this inventory type. Content changes are signalled
+            // explicitly through OnContentsChanged() instead.
 
             UpdateLightCache();
-            // A chunk/first-placement packet can initialize with items already loaded.
-            // Wait until this BE is attached to the accessor before registering its light.
+            // A chunk/first-placement packet can initialize with items already loaded. Wait until this BE is attached
+            // to the accessor before registering its light.
             if (capi != null) Api.Event.EnqueueMainThreadTask(ApplyLight, "udl-initial-stored-light");
 
-            // Server only: the claim is authoritative state and reaches the client through the
-            // tree like everything else. Doing it on both sides would have them adopt
-            // independently, which is fine while they agree and a silent divergence when they
-            // do not.
+            // Server only: the claim is authoritative state and reaches the client through the tree like everything
+            // else. Doing it on both sides would have them adopt independently, which is fine while they agree and a
+            // silent divergence when they do not.
             if (api.Side == EnumAppSide.Server) AdoptPreExistingLocks();
 
             AutoBoxesMeasureTurned();
 
-            // followSupport (the ground pile): read what it stands on now, and again every second - chiselling the block
-            // below changes no block id, so no neighbour event says so (Taxidermy's mounts found the same).
+            // followSupport (the ground pile): read what it stands on now, and again every second - chiselling the
+            // block below changes no block id, so no neighbour event says so (Taxidermy's mounts found the same).
             if (FollowSupport)
             {
                 RefreshSupport(false);
                 RegisterGameTickListener(_ => RefreshSupport(true), 1000);
             }
 
-            // An old chain tall window (Window Display 1.0.5) converts as it loads; every window re-syncs its fillers once.
+            // An old chain tall window (Window Display 1.0.5) converts as it loads; every window re-syncs its fillers
+            // once.
             if (api.Side == EnumAppSide.Server) Reach.LegacyTallWindows.Schedule(this);
             if (api.Side == EnumAppSide.Server) LiveServerInstances[this] = 0;
-            // a pane left open with an autoCloseSeconds (saved open, or the world closed before it shut) gets its time again
+            // a pane left open with an autoCloseSeconds (saved open, or the world closed before it shut) gets its time
+            // again
             if (api.Side == EnumAppSide.Server)
                 RegisterDelayedCallback(_ => { for (int i = 0; i < paneStates.Length; i++) if (paneStates[i]) ScheduleAutoClose(i); }, 1000);
 
             if (capi != null)
             {
-                // its frost / snow / rain as it was when it went out of view this session (FrostGlass) - before the meshes
+                // its frost / snow / rain as it was when it went out of view this session (FrostGlass) - before the
+                // meshes
                 RestoreGlass();
                 TakeWeatherHandOff();
 
@@ -284,13 +284,12 @@ namespace UniversalDisplayLib
                 EnsureAnimatorCurrent();
                 UpdateAnimationState();
 
-                // Main-thread safety net: catches client-side placement (where the
-                // angle is set after Initialize) and wrenchSwapTo (where the block
-                // changes under a surviving block entity).
+                // Main-thread safety net: catches client-side placement (where the angle is set after Initialize) and
+                // wrenchSwapTo (where the block changes under a surviving block entity).
                 _clientTickListener = RegisterGameTickListener(OnClientTick, 250);
 
-                // Join the live registry instead of registering an event bus listener.
-                // See the comment on LiveClientInstances for why that distinction matters.
+                // Join the live registry instead of registering an event bus listener. See the comment on
+                // LiveClientInstances for why that distinction matters.
                 LiveClientInstances.Add(this);
             }
         }
@@ -307,12 +306,11 @@ namespace UniversalDisplayLib
         public static readonly HashSet<BEUniversalDisplay> LiveClientInstances = new HashSet<BEUniversalDisplay>();
 
         /// <summary>
-        /// Applies an edited transform to this window, if it is close enough to be worth
-        /// redrawing. Driven by the mod system's single event bus listener.
+        /// Applies an edited transform to this window, if it is close enough to be worth redrawing. Driven by the mod
+        /// system's single event bus listener.
         ///
-        /// Writing the value onto the collectible is global and only needs doing once, so
-        /// the caller does that; this is the per-window half — dropping the cached meshes
-        /// and boxes so the change shows.
+        /// Writing the value onto the collectible is global and only needs doing once, so the caller does that; this is
+        /// the per-window half — dropping the cached meshes and boxes so the change shows.
         /// </summary>
         public void ApplyTransformEdit()
         {
@@ -330,8 +328,8 @@ namespace UniversalDisplayLib
         {
             if (_removed || capi == null || Block == null) return;
 
-            // Only the poll advances the give-up budget, so a hot path like tesselation
-            // cannot burn through it and defeat the readiness gate
+            // Only the poll advances the give-up budget, so a hot path like tesselation cannot burn through it and
+            // defeat the readiness gate
             if (!MaterialsReady) _variantWaitTicks++;
 
             // A wrenchSwapTo target can have a different number of pane groups
@@ -344,9 +342,8 @@ namespace UniversalDisplayLib
 
             EnsureAnimatorCurrent();
 
-            // Idempotent — only starts or stops an animation when the active set does
-            // not match pane state, so it is safe to run every tick and lets the panes
-            // converge if any single update was missed.
+            // Idempotent — only starts or stops an animation when the active set does not match pane state, so it is
+            // safe to run every tick and lets the panes converge if any single update was missed.
             UpdateAnimationState();
 
             // Drives the shared rain-on-glass loop (EnableRainSound / Volume / Range)
@@ -359,7 +356,8 @@ namespace UniversalDisplayLib
             // frost on the glass in freezing weather (FrostGlass.cs) - every 10 s, redraws only on a change
             UpdateFrost();
 
-            // rain running down the glass and the frost creeping over it (GlassLayer.cs) - drawn every frame, checked every second
+            // rain running down the glass and the frost creeping over it (GlassLayer.cs) - drawn every frame, checked
+            // every second
             UpdateGlassLayer();
 
             // a shut shutter is dark inside: its moving parts take the light from beside it (BorrowedLight.cs)
@@ -420,7 +418,7 @@ namespace UniversalDisplayLib
             Cleanup();
 
             // the items drop at their own size (see ItemScale)
-            foreach (ItemSlot stored in inv) ItemScale.Strip(stored?.Itemstack);
+            foreach (ItemSlot stored in inv) { ItemScale.StripIfStacks(stored?.Itemstack); ItemTilt.Strip(stored?.Itemstack); }
 
             base.OnBlockBroken(byPlayer);
         }
@@ -429,12 +427,12 @@ namespace UniversalDisplayLib
         {
             if (IsEmbedded) StopEmbeddedEffects();
             PublishStorageReach(_itemCells.Keys, Array.Empty<(int, int, int)>());
-            // Leaving the registry is the whole point of it — see LiveClientInstances.
-            // Cleanup runs from OnBlockRemoved, OnBlockUnloaded and OnBlockBroken, so a
-            // window cannot stay in the set after it has gone.
+            // Leaving the registry is the whole point of it — see LiveClientInstances. Cleanup runs from
+            // OnBlockRemoved, OnBlockUnloaded and OnBlockBroken, so a window cannot stay in the set after it has gone.
             LiveClientInstances.Remove(this);
             ForgetWobbles();
             StopGlassLayer();
+            ForgetDrawerModel();
 
             inv.OnAcquireTransitionSpeed -= OnAcquireTransitionSpeed;
             if (_clientTickListener != 0)
@@ -469,18 +467,17 @@ namespace UniversalDisplayLib
         /// <summary>
         /// A stored slot by its id, resolved and non-empty, or null.
         ///
-        /// Exists because the string-keyed indexer belongs to <c>InventoryInfinite</c> while
-        /// the public <c>Inventory</c> property is typed as <c>InventoryBase</c>, whose
-        /// indexer takes an int — so a caller outside this class cannot ask for
-        /// "psurface0-3-0-1" without casting. Resolving here also keeps the
+        /// Exists because the string-keyed indexer belongs to <c>InventoryInfinite</c> while the public
+        /// <c>Inventory</c> property is typed as <c>InventoryBase</c>, whose indexer takes an int — so a caller outside
+        /// this class cannot ask for "psurface0-3-0-1" without casting. Resolving here also keeps the
         /// <c>ResolveBlocksOrItems</c> rule in one place rather than trusting each caller.
         /// </summary>
         public ItemSlot SlotById(string slotId)
         {
             if (string.IsNullOrEmpty(slotId) || inv == null) return null;
 
-            // Same rule as TryResolveStackTarget: the indexer would CREATE the slot, and this
-            // is polled from the editor's tick listener while tesselation enumerates.
+            // Same rule as TryResolveStackTarget: the indexer would CREATE the slot, and this is polled from the
+            // editor's tick listener while tesselation enumerates.
             if (!inv.SlotsByslotId.TryGetValue(slotId, out ItemSlot slot) || slot == null || slot.Empty)
             {
                 return null;
@@ -493,10 +490,9 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Rebuilds the animator right now, on the caller's thread.
         ///
-        /// Called client-side from TryPlaceBlock the moment MeshAngleRad is set. The
-        /// block entity is created during base.TryPlaceBlock, so Initialize builds
-        /// the renderer while the angle is still 0; without this the correction only
-        /// lands on the next client tick and you see the window snap into place.
+        /// Called client-side from TryPlaceBlock the moment MeshAngleRad is set. The block entity is created during
+        /// base.TryPlaceBlock, so Initialize builds the renderer while the angle is still 0; without this the
+        /// correction only lands on the next client tick and you see the window snap into place.
         /// </summary>
         public void RefreshAnimator()
         {
@@ -522,7 +518,30 @@ namespace UniversalDisplayLib
 
         private float OnAcquireTransitionSpeed(EnumTransitionType type, ItemStack stack, float baseMul)
         {
-            if (type != EnumTransitionType.Perish || Api == null) return baseMul;
+            // The game MULTIPLIES the running speed by what each hook returns
+            // (InventoryBase.InvokeTransitionSpeedDelegates), so return only our own factor - returning baseMul squares
+            // the room's rate.
+            if (type != EnumTransitionType.Perish || Api == null) return 1f;
+
+            // A window sits IN the wall, so the room at its own spot never changes when the room is opened or sealed.
+            // It takes the rate of the room on its inside instead - the same rate a shelf in that room shows.
+            if (IsWallWindow)
+            {
+                float here = container.GetPerishRate();
+                return here > 0f ? Math.Min(MaxPerishRate, InsideRoomRate() * ShutWindowSunBump()) / here : 1f;
+            }
+
+            // A chiselled display (embedded) sits inside a mostly solid block, which the game counts as wall: the room
+            // at its own spot never changes. It takes the room of the open space its carving faces instead.
+            if (IsEmbedded)
+            {
+                float here = container.GetPerishRate();
+                return here > 0f && EmbeddedOpenSpace() != null ? InsideRoomRate() / here : 1f;
+            }
+
+            // Vanilla's room rate as it is, the same as a vanilla shelf; only a shut display with doors keeps food
+            // longer.
+            if (!HasOpeningPanes) return 1f;
 
             Room room = container.Room;
 
@@ -531,13 +550,99 @@ namespace UniversalDisplayLib
                     ? room != null && room.ExitCount > 0
                     : IsAnySealingPaneOpen || (room != null && room.ExitCount > 0);
 
-            return baseMul * (effectivelyOpen ? 2.0f : 0.5f);
+            return effectivelyOpen ? 1.0f : 0.5f;
+        }
+
+        /// <summary>Most a shut window's sun adds to the room's rate (+20% in full sun).</summary>
+        private const float WindowSunBump = 0.2f;
+        /// <summary>Vanilla's top perish rate (InWorldContainer.GetPerishRate).</summary>
+        private const float MaxPerishRate = 2.4f;
+
+        /// <summary>
+        /// A shut window's sill sits in the sun behind the glass, so it runs a little warmer than the room: up to
+        /// WindowSunBump by the sunlight on the window, on vanilla's own light scale (nothing below 11, full at 21). An
+        /// open window gives nothing extra - the room is open then and already warmer.
+        /// </summary>
+        private float ShutWindowSunBump()
+        {
+            if (IsAnySealingPaneOpen) return 1f;
+            int sun = Api.World.BlockAccessor.GetLightLevel(Pos, EnumLightLevelType.OnlySunLight);
+            return 1f + WindowSunBump * GameMath.Clamp((sun - 11) / 10f, 0f, 1f);
+        }
+
+        /// <summary>The perish speed food stored here really gets (and the tooltip shows).</summary>
+        private float StoredPerishRate() => container.GetPerishRate() * OnAcquireTransitionSpeed(EnumTransitionType.Perish, null, 1f);
+
+        /// <summary>A window: a pane that opens and seals the room, so the block is part of the wall.</summary>
+        private bool IsWallWindow =>
+            CanOpen && (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>()).Any(g => g.SealsRoom && !string.IsNullOrEmpty(g.AnimOpen));
+
+        /// <summary>
+        /// Vanilla's perish rate worked out for the space just inside the window, refreshed at most once a second.
+        /// </summary>
+        private float InsideRoomRate()
+        {
+            long now = Api.World.ElapsedMilliseconds;
+            if (_insideRate != null && now - _insideRateAt < 1000) return _insideRateValue;
+            _insideRate ??= new InsideRoomContainer(Api, () => IsEmbedded
+                ? EmbeddedOpenSpace() ?? Pos.Copy()
+                : Pos.AddCopy(PlacedOutside().Opposite));
+            _insideRateValue = _insideRate.RateNow();
+            _insideRateAt = now;
+            return _insideRateValue;
         }
 
         /// <summary>
-        /// Must be called after every inventory mutation. InventoryInfinite never
-        /// raises SlotModified (DidModifyItemSlot is an empty override), so nothing
-        /// else will do this for us.
+        /// The open space a chiselled display's carving faces: the space above if it is open, else the first open side
+        /// (N, E, S, W) - air or anything replaceable such as grass. Null when every side is closed (the rate then
+        /// stays the block's own).
+        /// </summary>
+        private BlockPos EmbeddedOpenSpace()
+        {
+            IBlockAccessor ba = Api?.World?.BlockAccessor;
+            if (ba == null) return null;
+            foreach (BlockFacing face in EmbeddedOpenFaces)
+            {
+                BlockPos at = Pos.AddCopy(face);
+                Block block = ba.GetBlock(at);
+                if (block == null || block.Id == 0 || block.Replaceable >= 6000) return at;
+            }
+            return null;
+        }
+
+        private static readonly BlockFacing[] EmbeddedOpenFaces =
+            { BlockFacing.UP, BlockFacing.NORTH, BlockFacing.EAST, BlockFacing.SOUTH, BlockFacing.WEST };
+
+        private InsideRoomContainer _insideRate;
+        private float _insideRateValue = 1f;
+        private long _insideRateAt;
+
+        /// <summary>
+        /// The game's own room / temperature / light rule (InWorldContainer.GetPerishRate) at another spot; holds
+        /// nothing.
+        /// </summary>
+        private sealed class InsideRoomContainer : InWorldContainer
+        {
+            public InsideRoomContainer(ICoreAPI api, Vintagestory.GameContent.PositionProviderDelegate at) : base(() => null, "udInsideRoom")
+            {
+                Init(api, at, () => { });
+            }
+
+            public float RateNow()
+            {
+                temperatureCached = -1000f;
+                ReloadRoom();
+                return GetPerishRate();
+            }
+        }
+
+        /// <summary>A display with a door, window or other pane that opens.</summary>
+        private bool HasOpeningPanes =>
+            CanOpen && (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>()).Any(g => !string.IsNullOrEmpty(g.AnimOpen));
+
+        /// <summary>
+        /// Must be called after every inventory mutation. InventoryInfinite never raises SlotModified
+        /// (DidModifyItemSlot is an empty override), so nothing else will do this for us.
         /// </summary>
         public void OnContentsChanged()
         {
@@ -555,7 +660,8 @@ namespace UniversalDisplayLib
 
             PruneFloatTunings();
 
-            // at once, not on the next tick: a new item on a levitating display eases up rather than showing at its height first
+            // at once, not on the next tick: a new item on a levitating display eases up rather than showing at its
+            // height first
             UpdateHovers();
 
             MarkDirty(true);
@@ -563,8 +669,8 @@ namespace UniversalDisplayLib
 
         // ── Light from stored items ──────────────────────────────────────────
 
-        // Inventory packets also need this: a newly created client host starts empty,
-        // and does not run the server's TryPutAt/OnContentsChanged interaction.
+        // Inventory packets also need this: a newly created client host starts empty, and does not run the server's
+        // TryPutAt/OnContentsChanged interaction.
         private void RefreshStoredLight()
         {
             if (IsEmbedded || Api == null) return;
@@ -620,9 +726,8 @@ namespace UniversalDisplayLib
                 if (stack?.Collectible == null) continue;
                 if (StoredGlowIgnored(stack)) continue;
 
-                // GetLightHsv(..., stack), not the raw LightHsv field. For lanterns and
-                // anything else whose brightness depends on stack attributes the field
-                // is null and only the method returns the real value.
+                // GetLightHsv(..., stack), not the raw LightHsv field. For lanterns and anything else whose brightness
+                // depends on stack attributes the field is null and only the method returns the real value.
                 byte[] hsv = stack.Collectible.GetLightHsv(Api.World.BlockAccessor, null, stack);
                 if (hsv == null || hsv.Length < 3) continue;
                 if (hsv[2] > bestV) { bestH = hsv[0]; bestS = hsv[1]; bestV = hsv[2]; }
@@ -647,16 +752,15 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Forces the engine to re-read GetLightHsv by exchanging the block with
-        /// itself — the same thing vanilla BlockEntityGroundStorage.LightUpdate does.
+        /// Forces the engine to re-read GetLightHsv by exchanging the block with itself — the same thing vanilla
+        /// BlockEntityGroundStorage.LightUpdate does.
         ///
-        /// This must run synchronously. Deferring it through EnqueueMainThreadTask
-        /// leaves the relight out of the block-change batch, so the new light level
-        /// only appears when the chunk is next loaded from disk. The interaction
-        /// handler is already on the main thread, so there is nothing to defer for.
+        /// This must run synchronously. Deferring it through EnqueueMainThreadTask leaves the relight out of the
+        /// block-change batch, so the new light level only appears when the chunk is next loaded from disk. The
+        /// interaction handler is already on the main thread, so there is nothing to defer for.
         ///
-        /// No state snapshot is needed either: ExchangeBlock keeps the existing
-        /// block entity, so `this` survives the call.
+        /// No state snapshot is needed either: ExchangeBlock keeps the existing block entity, so `this` survives the
+        /// call.
         /// </summary>
         private void ApplyLight()
         {
@@ -670,26 +774,22 @@ namespace UniversalDisplayLib
         // ── Particles from stored items ──────────────────────────────────────
 
         /// <summary>
-        /// True when anything stored here can emit particles, so the block should be
-        /// registered for client particle ticks.
+        /// True when anything stored here can emit particles, so the block should be registered for client particle
+        /// ticks.
         ///
-        /// **Runs off the main thread.** `SystemClientTickingBlocks` asks this from two
-        /// places — `OnBlockChanged` on the main thread, but also its periodic rescan from
-        /// `OnSeperateThreadGameTick`, on the "blockticking" thread. Assuming main-thread
-        /// only crashed the client straight to the main menu.
+        /// **Runs off the main thread.** `SystemClientTickingBlocks` asks this from two places — `OnBlockChanged` on
+        /// the main thread, but also its periodic rescan from `OnSeperateThreadGameTick`, on the "blockticking" thread.
+        /// Assuming main-thread only crashed the client straight to the main menu.
         ///
-        /// So this must NOT call <c>ResolveBlocksOrItems</c>, despite that being the rule
-        /// everywhere else in this class. That method dereferences the inventory's own
-        /// <c>Api</c>, which is null until the inventory is initialised — the actual NPE —
-        /// and it also *writes* (<c>slot.Itemstack = null</c> for stacks it cannot
-        /// resolve), which is not something to do from a background thread at all. Vanilla
-        /// agrees: <c>BlockGroundStorage.ShouldReceiveClientParticleTicks</c> enumerates
-        /// and null-checks without resolving.
+        /// So this must NOT call <c>ResolveBlocksOrItems</c>, despite that being the rule everywhere else in this
+        /// class. That method dereferences the inventory's own <c>Api</c>, which is null until the inventory is
+        /// initialised — the actual NPE — and it also *writes* (<c>slot.Itemstack = null</c> for stacks it cannot
+        /// resolve), which is not something to do from a background thread at all. Vanilla agrees:
+        /// <c>BlockGroundStorage.ShouldReceiveClientParticleTicks</c> enumerates and null-checks without resolving.
         ///
-        /// An unresolved stack therefore just reads as null and registers nothing this
-        /// pass. That self-corrects — the rescan runs every ~20s and on player movement,
-        /// and the normal BE paths resolve on load — so the cost is a late flame, not a
-        /// missing one.
+        /// An unresolved stack therefore just reads as null and registers nothing this pass. That self-corrects — the
+        /// rescan runs every ~20s and on player movement, and the normal BE paths resolve on load — so the cost is a
+        /// late flame, not a missing one.
         /// </summary>
         public bool HasParticleEmittingItem()
         {
@@ -702,13 +802,12 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Copy of the stored (id, slot) pairs, for the two background threads that drive
-        /// particles to read without tripping over the main thread.
+        /// Copy of the stored (id, slot) pairs, for the two background threads that drive particles to read without
+        /// tripping over the main thread.
         ///
-        /// <c>InventoryInfinite</c> creates slots on demand, so the backing dictionary can
-        /// grow while it is being enumerated — which throws, and a throw on either of
-        /// those threads takes the client down rather than being caught anywhere. The copy
-        /// itself can lose that race too, hence the catch: dropping one pass is fine, the
+        /// <c>InventoryInfinite</c> creates slots on demand, so the backing dictionary can grow while it is being
+        /// enumerated — which throws, and a throw on either of those threads takes the client down rather than being
+        /// caught anywhere. The copy itself can lose that race too, hence the catch: dropping one pass is fine, the
         /// next tick picks it up.
         /// </summary>
         private KeyValuePair<string, ItemSlot>[] SlotsSnapshot()
@@ -775,25 +874,23 @@ namespace UniversalDisplayLib
         /// <summary>
         /// The particle set a stored stack should emit, or null.
         ///
-        /// Read off the collectible's own <c>particleProperties</c> rather than through
-        /// vanilla's <see cref="IGroundStoredParticleEmitter"/>. That interface exists,
-        /// but every implementation of it is written for ground storage: BlockOilLamp
-        /// hardcodes a -5/32 quadrant correction and reads
-        /// <c>BlockEntityGroundStorage.MeshAngle</c>, which at our position is simply
-        /// absent — so the flame would land about 2.5 voxels off and ignore the window's
-        /// own rotation. We know where the item is far better than it does.
+        /// Read off the collectible's own <c>particleProperties</c> rather than through vanilla's <see
+        /// cref="IGroundStoredParticleEmitter"/>. That interface exists, but every implementation of it is written for
+        /// ground storage: BlockOilLamp hardcodes a -5/32 quadrant correction and reads
+        /// <c>BlockEntityGroundStorage.MeshAngle</c>, which at our position is simply absent — so the flame would land
+        /// about 2.5 voxels off and ignore the window's own rotation. We know where the item is far better than it
+        /// does.
         ///
-        /// Reading the JSON directly also generalises: <c>particleProperties</c> is
-        /// content, not code, so any modded block that emits particles works with no
-        /// patch from us, where the interface only covers mods that deliberately
-        /// implemented it. The trade is that a particle effect driven by code rather
-        /// than JSON is missed — BlockMeal's steam is the one vanilla case.
+        /// Reading the JSON directly also generalises: <c>particleProperties</c> is content, not code, so any modded
+        /// block that emits particles works with no patch from us, where the interface only covers mods that
+        /// deliberately implemented it. The trade is that a particle effect driven by code rather than JSON is missed —
+        /// BlockMeal's steam is the one vanilla case.
         ///
-        /// <see cref="IGroundStoredParticleEmitter.ShouldSpawnGSParticles"/> is still
-        /// honoured when present, so "only while lit / only while hot" conditions hold.
+        /// <see cref="IGroundStoredParticleEmitter.ShouldSpawnGSParticles"/> is still honoured when present, so "only
+        /// while lit / only while hot" conditions hold.
         ///
-        /// Opt-in: nothing emits without an authored <c>particleOffset</c>. See
-        /// <see cref="ParticleOffsetFor"/> for why.
+        /// Opt-in: nothing emits without an authored <c>particleOffset</c>. See <see cref="ParticleOffsetFor"/> for
+        /// why.
         /// </summary>
         private AdvancedParticleProperties[] ParticlesFor(ItemSlot slot, string category, out Vec3f offsetVoxels)
         {
@@ -822,21 +919,19 @@ namespace UniversalDisplayLib
             = new System.Collections.Concurrent.ConcurrentDictionary<string, Block>();
 
         /// <summary>
-        /// The block an item stands for, so an ITEM can be asked for particle properties
-        /// that only ever live on a Block.
+        /// The block an item stands for, so an ITEM can be asked for particle properties that only ever live on a
+        /// Block.
         ///
-        /// A sill candle is `item/candle`, not `blocktypes/wax/candle`, and the two do NOT
-        /// reliably share a code — vanilla's pair happens to, which made this look like it
-        /// worked when it did not generalise at all:
+        /// A sill candle is `item/candle`, not `blocktypes/wax/candle`, and the two do NOT reliably share a code —
+        /// vanilla's pair happens to, which made this look like it worked when it did not generalise at all:
         ///
         ///   vanilla candle          -> "bunchocandles"
         ///   censership candle       -> "censership:bunchocandlesceremonial"
         ///   colorfulcandles candle  -> "colorfulcandles:dyedbunchocandles{type}"
         ///
-        /// All three declare it as <c>blockfirstcodepart</c>, the vanilla attribute an item
-        /// uses to name the block it places, with variant placeholders already substituted
-        /// by the time we read it. Following that is what makes modded candles work with no
-        /// per-mod knowledge. It is a code PREFIX — "bunchocandles" has to find
+        /// All three declare it as <c>blockfirstcodepart</c>, the vanilla attribute an item uses to name the block it
+        /// places, with variant placeholders already substituted by the time we read it. Following that is what makes
+        /// modded candles work with no per-mod knowledge. It is a code PREFIX — "bunchocandles" has to find
         /// "bunchocandles-1" — so an exact lookup is tried first and a prefix scan second.
         /// </summary>
         private Block BlockBehindItem(CollectibleObject collectible)
@@ -869,12 +964,10 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Spawns particles for every stored item that emits them, at that item's own
-        /// position on its surface.
+        /// Spawns particles for every stored item that emits them, at that item's own position on its surface.
         ///
-        /// Runs on the async particle thread, so it touches nothing but the inventory
-        /// and the surface geometry — no mesh state, no relight, and no
-        /// ResolveBlocksOrItems (an unresolved stack simply emits nothing this tick;
+        /// Runs on the async particle thread, so it touches nothing but the inventory and the surface geometry — no
+        /// mesh state, no relight, and no ResolveBlocksOrItems (an unresolved stack simply emits nothing this tick;
         /// HasParticleEmittingItem has already resolved on the main thread).
         /// </summary>
         public void SpawnStoredItemParticles(IAsyncParticleManager manager, BlockPos pos, float windAffectednessAtPos)
@@ -882,8 +975,8 @@ namespace UniversalDisplayLib
             if (IsEmbedded) { SpawnEmbeddedParticles(manager, pos, windAffectednessAtPos); return; }
             if (inv == null || SurfaceBehavior == null) return;
 
-            // One snapshot for the whole pass: SlotEmitPosition needs it too, to measure the
-            // pile below each emitter, and taking a second one per item would be pure waste.
+            // One snapshot for the whole pass: SlotEmitPosition needs it too, to measure the pile below each emitter,
+            // and taking a second one per item would be pure waste.
             KeyValuePair<string, ItemSlot>[] slots = SlotsSnapshot();
 
             foreach (var kv in slots)
@@ -929,19 +1022,18 @@ namespace UniversalDisplayLib
             ModelTransform tf = dattr?.Transform;
             if (offsetVoxels == null || tf == null) return offsetVoxels;
 
-            // ScaleXYZ is a STRUCT and `Scale` is set-only, so there is no null to test and no
-            // getter to fall back on. An unset transform reads (0,0,0), which would collapse the
-            // offset to nothing - and `EnsureDefaultValues` is what fills it, on the main thread
-            // in GenerateMeshes, which may not have run yet on the first tick. A zero component
-            // therefore means UNSET and is read as 1: an item genuinely scaled to zero has no
-            // mesh to sit a flame on anyway.
+            // ScaleXYZ is a STRUCT and `Scale` is set-only, so there is no null to test and no getter to fall back on.
+            // An unset transform reads (0,0,0), which would collapse the offset to nothing - and `EnsureDefaultValues`
+            // is what fills it, on the main thread in GenerateMeshes, which may not have run yet on the first tick. A
+            // zero component therefore means UNSET and is read as 1: an item genuinely scaled to zero has no mesh to
+            // sit a flame on anyway.
             FastVec3f s = tf.ScaleXYZ;
             float sx = s.X == 0f ? 1f : s.X;
             float sy = s.Y == 0f ? 1f : s.Y;
             float sz = s.Z == 0f ? 1f : s.Z;
 
-            // Matrixf rather than hand-rolled sin/cos, so the rotation convention cannot drift
-            // from the one SlotEmitPosition and BuildSlotMatrix already use.
+            // Matrixf rather than hand-rolled sin/cos, so the rotation convention cannot drift from the one
+            // SlotEmitPosition and BuildSlotMatrix already use.
             Vec4f v = new Matrixf()
                 .RotateYDeg(tf.Rotation.Y)
                 .TransformVector(new Vec4f(offsetVoxels.X * sx,
@@ -979,43 +1071,59 @@ namespace UniversalDisplayLib
             Vec3f surfacePos = surface.VoxelPosition;
             float stackY = SlotRestY(loc, surface, dattr, slots);
 
-            // The item's own resting angle, same three terms and same order as
-            // BuildSlotMatrix: placement jitter, then any wrench override, then the
-            // surface facing added last so wrench steps stay relative to it.
-            // ItemRotationDeg, not a local copy of the rule — it is chosen + jitter + facing,
-            // and the mesh, the footprint and this must all read the SAME number.
+            // The item's own resting angle, same three terms and same order as BuildSlotMatrix: placement jitter, then
+            // any wrench override, then the surface facing added last so wrench steps stay relative to it.
+            // ItemRotationDeg, not a local copy of the rule — it is chosen + jitter + facing, and the mesh, the
+            // footprint and this must all read the SAME number.
             float rotDeg = ItemRotationDeg(slotId, dattr, surface);
 
             // The levitating display's menu turn and tilts (LevitatingDisplay.cs), as BuildSlotMatrix gives the mesh -
-            // the tilts round the item's middle, so the flame stays on a tilted wick. All 0 for anything not levitating.
+            // the tilts round the item's middle, so the flame stays on a tilted wick. All 0 for anything not
+            // levitating.
             var (floatTilt, floatTiltForward, floatRot, floatOffX, floatOffZ) = FloatPose(loc, slots);
             rotDeg += floatRot;
-            float midY = dattr.Size.Height / 32f;
+            var (tilt, tiltedHalf, midY) = TiltPose(slot, surface, dattr);
 
-            // The offset is authored against the MODEL, so it has to go through the entry's own
-            // transform before the item's placement rotation - see TransformedOffset.
+            // The offset is authored against the MODEL, so it has to go through the entry's own transform before the
+            // item's placement rotation - see TransformedOffset.
             Vec3f offset = TransformedOffset(offsetVoxels, dattr);
             float scale = ItemScale.For(slot);   // a resized candle keeps its flame on the wick
             if (offset != null && scale != 1f) offset = new Vec3f(offset.X * scale, offset.Y * scale, offset.Z * scale);
 
-            return new Matrixf()
-                .Translate(0.5f, 0f, 0.5f)
-                .RotateYDeg(Block.Shape?.rotateY ?? 0f)
-                .RotateY(MeshAngleRad)
+            return PlacedFrame(surface, false)
                 .Translate(
                     (surfacePos.X + loc.X) / 16f - 0.5f,
                     (surfacePos.Y + stackY) / 16f,
                     (surfacePos.Z + loc.Z) / 16f - 0.5f)
                 .RotateY(GameMath.DEG2RAD * rotDeg)
                 .Translate(floatOffX / 16f, 0f, floatOffZ / 16f)   // the levitating menu's move, in the item's own frame
-                .Translate(0f, midY, 0f)
+                .Translate(0f, tiltedHalf, 0f)
                 .RotateX(GameMath.DEG2RAD * floatTilt)
                 .RotateZ(GameMath.DEG2RAD * floatTiltForward)
+                .RotateX(GameMath.DEG2RAD * tilt.Forward)
+                .RotateZ(GameMath.DEG2RAD * tilt.Sideways)
                 .Translate(0f, -midY, 0f)
                 .TransformVector(new Vec4f(
                     (offset?.X ?? 0f) / 16f,
-                    dattr.Size.Height / 16f + (offset?.Y ?? 0f) / 16f,
+                    2f * midY + (offset?.Y ?? 0f) / 16f,
                     (offset?.Z ?? 0f) / 16f, 1f)).XYZ;
+        }
+
+        /// <summary>
+        /// The player's tilt (ItemTilt) and the two half heights the model is turned between: dattr.Size is the box
+        /// round the tilted item, so the model goes up by half of that, tilts round its own middle and comes down by
+        /// half its untilted height - so its lowest point rests where its bottom did. Not tilted: both are half its
+        /// height.
+        /// </summary>
+        private static ((float Forward, float Sideways) Tilt, float TiltedHalf, float UntiltedHalf) TiltPose(
+            ItemSlot slot, DisplaySurface surface, DisplayableAttributes dattr)
+        {
+            var tilt = ItemTilt.For(slot);
+            float tiltedHalf = dattr.Size.Height / 32f;
+            if (ItemTilt.None(tilt)) return (tilt, tiltedHalf, tiltedHalf);
+            float untilted = BlockBehaviorDisplaySurfaces.GetUntiltedDisplayableAttributes(slot,
+                surface?.DisplayCategory ?? BlockBehaviorDisplaySurfaces.DefaultDisplayCategory)?.Size?.Height ?? dattr.Size.Height;
+            return (tilt, tiltedHalf, untilted / 32f);
         }
 
         // ── Selection / collision boxes ──────────────────────────────────────
@@ -1048,8 +1156,8 @@ namespace UniversalDisplayLib
             if (loc != null && FreeData(loc.Encoded) is { } free) return free.RestY;
             if (loc == null || surface == null) return 0f;
 
-            // On a levitating display the item rests ABOVE it (LevitatingDisplay.cs) - part of the resting height, so the mesh, the
-            // click box and the headroom check all see the hover height, not only the drawing.
+            // On a levitating display the item rests ABOVE it (LevitatingDisplay.cs) - part of the resting height, so
+            // the mesh, the click box and the headroom check all see the hover height, not only the drawing.
             float rise = FloatRiseVoxels(loc, slots);
             if (loc.Y <= 0f) return rise;
 
@@ -1070,18 +1178,16 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Where an item actually sits: the pile below it, plus the player's own nudge.
         ///
-        /// **This is what everything visual should use** — the mesh, the selection box and
-        /// the particle origin. <see cref="StackBaseY"/> alone is the natural resting height
-        /// and is what the HEADROOM checks use, deliberately: a nudge is a cosmetic
-        /// correction and must not change whether the next item is allowed on the pile.
+        /// **This is what everything visual should use** — the mesh, the selection box and the particle origin. <see
+        /// cref="StackBaseY"/> alone is the natural resting height and is what the HEADROOM checks use, deliberately: a
+        /// nudge is a cosmetic correction and must not change whether the next item is allowed on the pile.
         ///
-        /// The nudge applies to this item ONLY. It does not cascade to whatever is stacked
-        /// above, because it exists to correct one awkward item rather than to move a pile;
-        /// cascading would spread the exception. Nudge the one above too if you want both.
+        /// The nudge applies to this item ONLY. It does not cascade to whatever is stacked above, because it exists to
+        /// correct one awkward item rather than to move a pile; cascading would spread the exception. Nudge the one
+        /// above too if you want both.
         ///
-        /// <paramref name="nudgeOverrideVoxels"/> is for the placement ghost, which is
-        /// previewing an item that has no stored nudge yet — the same reason
-        /// <see cref="BuildSlotMatrix"/> takes a rotation override.
+        /// <paramref name="nudgeOverrideVoxels"/> is for the placement ghost, which is previewing an item that has no
+        /// stored nudge yet — the same reason <see cref="BuildSlotMatrix"/> takes a rotation override.
         /// </summary>
         public float SlotRestY(DisplaySlotId loc, DisplaySurface surface,
                                DisplayableAttributes selfAttr,
@@ -1098,15 +1204,19 @@ namespace UniversalDisplayLib
 
         // ── followSupport: rest on what is underneath (the ground pile) ──────────────────────────────────
 
-        /// <summary>The block's JSON asks its items to rest on the block below as it really is (slab, chiselled top).</summary>
+        /// <summary>
+        /// The block's JSON asks its items to rest on the block below as it really is (slab, chiselled top).
+        /// </summary>
         internal bool FollowSupport => Block?.Attributes?["followSupport"].AsBool(false) == true;
 
-        /// <summary>The block below's collision boxes, in that block's units - read on the main thread, read anywhere.</summary>
+        /// <summary>
+        /// The block below's collision boxes, in that block's units - read on the main thread, read anywhere.
+        /// </summary>
         volatile Cuboidf[] _support;
 
         /// <summary>
-        /// Reads the block below. A change (chiselled, slab swapped) redraws and rebuilds the boxes; on the server, nothing
-        /// left to stand on breaks the block like a removed support would (needsSupport).
+        /// Reads the block below. A change (chiselled, slab swapped) redraws and rebuilds the boxes; on the server,
+        /// nothing left to stand on breaks the block like a removed support would (needsSupport).
         /// </summary>
         void RefreshSupport(bool react)
         {
@@ -1128,8 +1238,8 @@ namespace UniversalDisplayLib
             if (capi != null) capi.World.BlockAccessor.MarkBlockDirty(Pos);
         }
 
-        // Compare model-derived coordinates without formatting every box every second.
-        // Copy only on a change: game/mod collision arrays may be edited in place.
+        // Compare model-derived coordinates without formatting every box every second. Copy only on a change: game/mod
+        // collision arrays may be edited in place.
         bool UpdateSupport(Cuboidf[] boxes)
         {
             var previous = _support;
@@ -1153,15 +1263,15 @@ namespace UniversalDisplayLib
             => a.X1 == b.X1 && a.Y1 == b.Y1 && a.Z1 == b.Z1
                 && a.X2 == b.X2 && a.Y2 == b.Y2 && a.Z2 == b.Z2;
 
-        // Keep volatile publication outside the method ARL scans for block Attributes.
-        // ARL 3.1's stack emulator cannot interpret the volatile IL prefix. The
-        // publication still uses the same volatile field; readers keep their barrier.
+        // Keep volatile publication outside the method ARL scans for block Attributes. ARL 3.1's stack emulator cannot
+        // interpret the volatile IL prefix. The publication still uses the same volatile field; readers keep their
+        // barrier.
         void PublishSupport(Cuboidf[] support) => _support = support;
 
         /// <summary>
-        /// How far an item rests above (+) or below (-) this block's floor, in voxels: the top of the highest support box
-        /// under its footprint (the item sits on the highest point it covers), else the highest anywhere. 0 unless followSupport.
-        /// A stacked item takes the bottom item's footprint, so a pile moves as one.
+        /// How far an item rests above (+) or below (-) this block's floor, in voxels: the top of the highest support
+        /// box under its footprint (the item sits on the highest point it covers), else the highest anywhere. 0 unless
+        /// followSupport. A stacked item takes the bottom item's footprint, so a pile moves as one.
         /// </summary>
         float SupportUnder(DisplaySlotId loc, DisplaySurface surface, DisplayableAttributes selfAttr,
                            KeyValuePair<string, ItemSlot>[] slots)
@@ -1178,7 +1288,9 @@ namespace UniversalDisplayLib
             return SupportVoxels(surface.VoxelPosition.X + loc.X, surface.VoxelPosition.Z + loc.Z, size.Width / 2f, size.Length / 2f);
         }
 
-        /// <summary>The support height (voxels, -16..16) under a rectangle centred on (cx, cz) in this block's voxels.</summary>
+        /// <summary>
+        /// The support height (voxels, -16..16) under a rectangle centred on (cx, cz) in this block's voxels.
+        /// </summary>
         public float SupportVoxels(float cx, float cz, float halfW, float halfL)
         {
             Cuboidf[] boxes = _support;
@@ -1195,8 +1307,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The nudge stored against a slot, or 0. The height twin of ChosenRotationDeg —
-        /// and like it, 0 is a real answer rather than a missing one.
+        /// The nudge stored against a slot, or 0. The height twin of ChosenRotationDeg — and like it, 0 is a real
+        /// answer rather than a missing one.
         /// </summary>
         public float ChosenHeightVoxels(string slotId)
         {
@@ -1205,9 +1317,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Display properties of one stored slot, looked up in a snapshot rather than through
-        /// <c>inv[id]</c> — the indexer on <c>InventoryInfinite</c> is a WRITE, and this runs
-        /// on the tesselation and particle threads.
+        /// Display properties of one stored slot, looked up in a snapshot rather than through <c>inv[id]</c> — the
+        /// indexer on <c>InventoryInfinite</c> is a WRITE, and this runs on the tesselation and particle threads.
         /// </summary>
         private static DisplayableAttributes FindSlotAttributes(
             KeyValuePair<string, ItemSlot>[] slots, string slotId, string category)
@@ -1219,8 +1330,8 @@ namespace UniversalDisplayLib
                 ItemSlot slot = slots[i].Value;
                 if (slot == null || slot.Empty) return null;
 
-                // No ResolveBlocksOrItems: off the main thread it crashes the client, and an
-                // unresolved stack simply reads as null here and takes the fallback height.
+                // No ResolveBlocksOrItems: off the main thread it crashes the client, and an unresolved stack simply
+                // reads as null here and takes the fallback height.
                 return BlockBehaviorDisplaySurfaces.GetDisplayableAttributes(slot, category);
             }
 
@@ -1243,26 +1354,21 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Which surfaces stay usable when this window is stacked on another, from the
-        /// <c>showSurfacesWhenStacked</c> block attribute. Values are psurface indices.
+        /// Which surfaces stay usable when this window is stacked on another, from the <c>showSurfacesWhenStacked</c>
+        /// block attribute. Values are psurface indices.
         ///
-        /// Opt-in by design: with the attribute absent every surface hides, because a
-        /// window sitting on another window normally has its sills obstructed. A style
-        /// that wants them anyway declares which ones.
+        /// Opt-in by design: with the attribute absent every surface hides, because a window sitting on another window
+        /// normally has its sills obstructed. A style that wants them anyway declares which ones.
         ///
-        /// <code>
-        /// // absent -> all surfaces hidden when stacked
-        /// "showSurfacesWhenStacked": [0] // only psurface0 stays usable
-        /// "showSurfacesWhenStacked": [0, 2] // psurface0 and psurface2 stay usable
-        /// </code>
+        /// <code> // absent -> all surfaces hidden when stacked "showSurfacesWhenStacked": [0] // only psurface0 stays
+        /// usable "showSurfacesWhenStacked": [0, 2] // psurface0 and psurface2 stay usable </code>
         /// </summary>
         public bool IsSurfaceStacked(int surfaceIndex)
             => IsStacked && IsSurfaceHiddenWhenStacked(surfaceIndex, ShownSurfacesWhenStacked());
 
         /// <summary>
-        /// The declared <c>showSurfacesWhenStacked</c> list, or null when absent — which
-        /// means every surface hides. Split out so a loop can read the attribute once
-        /// instead of per item.
+        /// The declared <c>showSurfacesWhenStacked</c> list, or null when absent — which means every surface hides.
+        /// Split out so a loop can read the attribute once instead of per item.
         /// </summary>
         private int[] ShownSurfacesWhenStacked()
         {
@@ -1271,9 +1377,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Whether a surface hides, given an already-resolved list. Callers that have
-        /// established the block IS stacked use this directly; the list is tiny, so the
-        /// scan is cheaper than re-reading the attribute.
+        /// Whether a surface hides, given an already-resolved list. Callers that have established the block IS stacked
+        /// use this directly; the list is tiny, so the scan is cheaper than re-reading the attribute.
         /// </summary>
         private static bool IsSurfaceHiddenWhenStacked(int surfaceIndex, int[] shown)
             => shown == null || Array.IndexOf(shown, surfaceIndex) < 0;
@@ -1281,20 +1386,16 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Which way items on a surface start facing, in degrees about Y.
         ///
-        /// Normally worked out from the surface's own geometry — see
-        /// <see cref="DisplaySurface.FacingRotationDeg"/> — so nothing needs
-        /// declaring. The optional <c>surfaceFacingDeg</c> block attribute overrides that
-        /// per psurface index, for a surface whose side the geometry cannot infer (one
-        /// centred on the block, or straddling the middle) or that simply wants a
-        /// deliberate angle.
+        /// Normally worked out from the surface's own geometry — see <see cref="DisplaySurface.FacingRotationDeg"/> —
+        /// so nothing needs declaring. The optional <c>surfaceFacingDeg</c> block attribute overrides that per psurface
+        /// index, for a surface whose side the geometry cannot infer (one centred on the block, or straddling the
+        /// middle) or that simply wants a deliberate angle.
         ///
-        /// <code>
-        /// // absent                       -> every surface derives its own facing
-        /// "surfaceFacingDeg": { "1": 90 }  // psurface1 faces east, the rest still derive
-        /// </code>
+        /// <code> // absent                       -> every surface derives its own facing "surfaceFacingDeg": { "1": 90
+        /// }  // psurface1 faces east, the rest still derive </code>
         ///
-        /// Keys are psurface indices as written in the element name, so they stay correct
-        /// even when a shape's indices are not contiguous.
+        /// Keys are psurface indices as written in the element name, so they stay correct even when a shape's indices
+        /// are not contiguous.
         /// </summary>
         public float SurfaceFacingDeg(DisplaySurface surface)
         {
@@ -1317,8 +1418,9 @@ namespace UniversalDisplayLib
         /// Whether a chiselled design in this slot is FIXED: once placed it cannot be taken by hand, turned or nudged.
         /// Breaking the block still drops it.
         ///
-        /// Claims (see <see cref="OnBlockInteractStart"/>) only cover CLAIMED land; on an unclaimed build anyone could still right-click the chiselled insert
-        /// out of a custom window and leave a hole. This is the second layer, and it is deliberately narrow.
+        /// Claims (see <see cref="OnBlockInteractStart"/>) only cover CLAIMED land; on an unclaimed build anyone could
+        /// still right-click the chiselled insert out of a custom window and leave a hole. This is the second layer,
+        /// and it is deliberately narrow.
         ///
         /// TWO conditions, and neither alone is enough:
         ///
@@ -1335,8 +1437,8 @@ namespace UniversalDisplayLib
         /// anything at all, so a stranger could push junk into it that the owner then has to BREAK the window to clear.
         /// Requiring both means the structural insert is permanent and everything else behaves exactly as before.
         ///
-        /// <code> // absent -> nothing is locked (every block but customwindow)
-        /// "lockChiselledSurfaces": [ 0 ] // a chiselled block on psurface0 is there for good </code>
+        /// <code> // absent -> nothing is locked (every block but customwindow) "lockChiselledSurfaces": [ 0 ] // a
+        /// chiselled block on psurface0 is there for good </code>
         ///
         /// AND ONLY THE FIRST ONE PLACED, which is the third condition and the reason <see cref="lockedSlotBySurface"/>
         /// exists as stored state. The first chiselled block fitted to a locked surface is the structural piece;
@@ -1358,12 +1460,11 @@ namespace UniversalDisplayLib
                 return false;
             }
 
-            // The recorded id is still checked against what is actually there. A stale entry —
-            // one whose design has gone, however that happened — must not lock whatever lands
-            // in that slot next.
+            // The recorded id is still checked against what is actually there. A stale entry — one whose design has
+            // gone, however that happened — must not lock whatever lands in that slot next.
             //
-            // SlotById, never inv[slotId] — the indexer on InventoryInfinite is a WRITE and
-            // creates the slot, and this is reached from the client's wheel handler.
+            // SlotById, never inv[slotId] — the indexer on InventoryInfinite is a WRITE and creates the slot, and this
+            // is reached from the client's wheel handler.
             return SlotById(slotId)?.Itemstack?.Block is BlockMicroBlock;
         }
 
@@ -1376,14 +1477,14 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Records a newly placed chiselled block as this surface's locked design, if the
-        /// surface is lockable and nothing holds the claim yet.
+        /// Records a newly placed chiselled block as this surface's locked design, if the surface is lockable and
+        /// nothing holds the claim yet.
         ///
-        /// Called from <see cref="PlaceItem"/>, which is the single choke point both TryPut and
-        /// TryStack pass through, so there is one place where a design can become the first.
+        /// Called from <see cref="PlaceItem"/>, which is the single choke point both TryPut and TryStack pass through,
+        /// so there is one place where a design can become the first.
         ///
-        /// An existing claim is honoured only while its slot still holds a chiselled block;
-        /// a stale one is overwritten rather than blocking the surface for good.
+        /// An existing claim is honoured only while its slot still holds a chiselled block; a stale one is overwritten
+        /// rather than blocking the surface for good.
         /// </summary>
         private void ClaimLockIfFirst(string slotId, ItemSlot placed)
         {
@@ -1448,9 +1549,9 @@ namespace UniversalDisplayLib
                 changed = true;
             }
 
-            // Persisted, not just held in memory, so the adoption happens once rather than on
-            // every load. MarkDirty(false): the client needs the map, but nothing about the
-            // block's appearance changed, so this must not force a re-tesselation or a relight.
+            // Persisted, not just held in memory, so the adoption happens once rather than on every load.
+            // MarkDirty(false): the client needs the map, but nothing about the block's appearance changed, so this
+            // must not force a re-tesselation or a relight.
             if (changed) MarkDirty(false);
         }
 
@@ -1494,9 +1595,9 @@ namespace UniversalDisplayLib
             // A rebuilt grid makes every cached box stale, wherever it is.
             if (_boxesGeneration != BlockBehaviorDisplaySurfaces.GridGeneration) InvalidateBoxes();
 
-            // A host can still have cached boxes after its guest's inventory changed.
-            // Refresh dirty guests before using those copies, on the selection thread,
-            // rather than waiting for the player to aim at the owning block again.
+            // A host can still have cached boxes after its guest's inventory changed. Refresh dirty guests before using
+            // those copies, on the selection thread, rather than waiting for the player to aim at the owning block
+            // again.
             RefreshDirtyGuestBoxes();
 
             Cuboidf[] pads = _padOnlyBoxes;
@@ -1516,8 +1617,8 @@ namespace UniversalDisplayLib
         {
             BEUniversalDisplay[] known = guests;
             if (known == null || regenDepth != 0 || !CanRebuildBoxesHere()) return;
-            // Shared blocks may refer back to each other. Only the outer selection query
-            // refreshes dependencies; the existing rebuild guard handles nested guests.
+            // Shared blocks may refer back to each other. Only the outer selection query refreshes dependencies; the
+            // existing rebuild guard handles nested guests.
             regenDepth++;
             try
             {
@@ -1550,31 +1651,31 @@ namespace UniversalDisplayLib
             // not off tesselation, so this can run while stacks are still unresolved after a sync.
             inv.ResolveBlocksOrItems();
 
-            // Stacking is constant for the whole rebuild, so it is resolved once here and
-            // shared by both loops below. Per call it costs a BlockPos allocation, a block
-            // entity lookup and a JSON attribute read — and the pad loop runs 224 times on
-            // a typical window, 308 on a display unit, since maxXDivisions/maxZDivisions
-            // default to 32 and a surface grids to width x depth. Unstacked, which is the
-            // usual case, the pad loop now skips its slot-id string parse entirely.
+            // Stacking is constant for the whole rebuild, so it is resolved once here and shared by both loops below.
+            // Per call it costs a BlockPos allocation, a block entity lookup and a JSON attribute read — and the pad
+            // loop runs 224 times on a typical window, 308 on a display unit, since maxXDivisions/maxZDivisions default
+            // to 32 and a surface grids to width x depth. Unstacked, which is the usual case, the pad loop now skips
+            // its slot-id string parse entirely.
             bool stacked = IsStacked;
             int[] shownWhenStacked = stacked ? ShownSurfacesWhenStacked() : null;
 
             var upperPads = new List<CuboidfWithId>();
+            // an open drawer's pads, handed to every space the block reaches (DrawerCells)
+            var drawerPads = new List<CuboidfWithId>();
             if (bh != null)
             {
-                // Placement pads FIRST: a measured box level with a pad (a Static part under a surface) must not
-                // win the tie and swallow the click - the pads are what placing aims at.
-                // Placement pads, flattened to a 1-voxel lip like vanilla.
-                // A stacked surface contributes none, so it cannot be aimed at — the
-                // window above covers it.
+                // Placement pads FIRST: a measured box level with a pad (a Static part under a surface) must not win
+                // the tie and swallow the click - the pads are what placing aims at. Placement pads, flattened to a
+                // 1-voxel lip like vanilla. A stacked surface contributes none, so it cannot be aimed at — the window
+                // above covers it.
                 foreach (CuboidfWithId pad in IsEmbedded ? Array.Empty<CuboidfWithId>() : bh.GridBoxes)
                 {
                     // a pad set below lands in upperPads when its surface is in ANOTHER space (a 2-high shelf's upper
                     // shelves) - see SetPadCells
                     if (stacked)
                     {
-                        // An id that will not decode keeps its pad, as it did before —
-                        // dropping it would silently remove a placement spot
+                        // An id that will not decode keeps its pad, as it did before — dropping it would silently
+                        // remove a placement spot
                         DisplaySlotId padLoc = DisplaySlotId.Decode(pad.Id);
                         if (padLoc != null
                             && IsSurfaceHiddenWhenStacked(padLoc.SurfaceIndex, shownWhenStacked))
@@ -1583,9 +1684,22 @@ namespace UniversalDisplayLib
                         }
                     }
 
-                    CuboidfWithId rotated = Rotated(pad, pad.Id);
+                    // a pad in a drawer: where the drawer rests now, and none to aim at while it is shut
+                    // (MovingSurfaces.cs)
+                    Cuboidf padBox = pad;
+                    bool inDrawer = false;
+                    if (bh.HasMovingSurfaces && DisplaySlotId.Decode(pad.Id) is { } padSpot
+                        && bh.GetSurface(padSpot.SurfaceIndex) is { IsMoving: true } padSurface)
+                    {
+                        if (SurfaceShut(padSurface)) { boxes.Add(HiddenBox(pad.Id)); continue; }
+                        padBox = PosedBox(pad, padSurface);
+                        inDrawer = true;
+                    }
+
+                    CuboidfWithId rotated = Rotated(padBox, pad.Id);
                     rotated.Y1 -= 0.0625f;
-                    if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
+                    if (inDrawer) drawerPads.Add(rotated);
+                    else if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
                     if (FollowSupport)
                         rotated.Y1 += SupportVoxels((rotated.X1 + rotated.X2) * 8f, (rotated.Z1 + rotated.Z2) * 8f, 0.25f, 0.25f) / 16f;
                     rotated.Y2 = rotated.Y1 + 0.0625f;
@@ -1612,13 +1726,16 @@ namespace UniversalDisplayLib
 
             // Outlines of already-placed items, on top of the pads
             var withItems = new List<Cuboidf>(boxes);
-            // per item: the written-footprint box (the SAME on server and client - which other spaces it reaches, so a filler's
-            // box list, and the box index the game sends, agree) and the outline drawn there (the client's drawn box)
+            // per item: the written-footprint box (the SAME on server and client - which other spaces it reaches, so a
+            // filler's box list, and the box index the game sends, agree) and the outline drawn there (the client's
+            // drawn box)
             var itemReach = new List<(Cuboidf footprint, Cuboidf outline)>();
+            // items in an open drawer, handed to every space the block reaches (DrawerCells)
+            var drawerItems = new HashSet<string>();
             if (bh != null)
             {
-                // Snapshot once for StackBaseY below rather than per item — it measures the
-                // pile under each box, and this loop runs over every stored item.
+                // Snapshot once for StackBaseY below rather than per item — it measures the pile under each box, and
+                // this loop runs over every stored item.
                 KeyValuePair<string, ItemSlot>[] slots = SlotsSnapshot();
 
                 foreach (var kv in slots)
@@ -1640,15 +1757,15 @@ namespace UniversalDisplayLib
                         .GetDisplayableAttributes(slot, surface.DisplayCategory ?? "shelf");
                     if (dattr == null) continue;
 
-                    // Same rule as ContentCuboids: the box follows the item's own rotation,
-                    // so a wrenched item is clickable where it actually is.
+                    // Same rule as ContentCuboids: the box follows the item's own rotation, so a wrenched item is
+                    // clickable where it actually is.
                     float shownRot = ItemRotationDeg(kv.Key, dattr, surface);
                     Size3f shown = BlockBehaviorDisplaySurfaces.RotatedFootprint(dattr.Size, shownRot);
 
                     Vec3f offset = BlockBehaviorDisplaySurfaces.GetCentreOffset(shown);
 
-                    // SlotRestY, not StackBaseY: the box has to follow a nudged item or you
-                    // would be clicking empty air to take it back out.
+                    // SlotRestY, not StackBaseY: the box has to follow a nudged item or you would be clicking empty air
+                    // to take it back out.
                     float stackY = SlotRestY(loc, surface, dattr, slots);
 
                     var itemBox = new CuboidfWithId(0f, 0f, 0f,
@@ -1663,8 +1780,19 @@ namespace UniversalDisplayLib
                     // the written footprint: same boxes, same order, same ids, only the client's outline is shaped.
                     // "outline": "size" in the item's entry (flowers and other crossed-plane models): the written box
                     bool bySize = BlockBehaviorDisplaySurfaces.OutlineFromSize(slot, surface.DisplayCategory);
-                    Cuboidf drawn = capi == null || bySize ? null : DrawnItemBox(kv.Key, slot, slots);
-                    CuboidfWithId footprint = Rotated(itemBox, DisplaySlotId.PlacedPrefix + kv.Key);
+                    // in a drawer: where the drawer rests now; nothing to aim at while it is shut (MovingSurfaces.cs)
+                    bool shutAway = SurfaceShut(surface);
+                    Cuboidf drawn = capi == null || bySize || shutAway ? null : DrawnItemBox(kv.Key, slot, slots);
+                    CuboidfWithId footprint = shutAway
+                        ? HiddenBox(DisplaySlotId.PlacedPrefix + kv.Key)
+                        : Rotated(surface.IsMoving ? PosedBox(itemBox, surface) : itemBox, DisplaySlotId.PlacedPrefix + kv.Key);
+                    if (shutAway)
+                    {
+                        withItems.Add(footprint);
+                        itemReach.Add((footprint, footprint));
+                        continue;
+                    }
+                    if (surface.IsMoving) drawerItems.Add(DisplaySlotId.PlacedPrefix + kv.Key);
                     if (drawn != null)
                     {
                         var outline = new CuboidfWithId(drawn) { Id = DisplaySlotId.PlacedPrefix + kv.Key };
@@ -1681,14 +1809,14 @@ namespace UniversalDisplayLib
             }
 
             _allBoxes = withItems.ToArray();
-            SetPadCells(upperPads);
+            SetPadCellsWith(upperPads, drawerPads);
             if (ItemCollision) { _collisionBoxes = null; _collisionWithGuests = null; }
-            SetItemCells(itemReach);
+            SetItemCellsWith(itemReach, drawerItems);
         }
 
         /// <summary>
-        /// True while the player is lining up a placeable item, in which case only
-        /// the pads are exposed so placed items do not block aiming.
+        /// True while the player is lining up a placeable item, in which case only the pads are exposed so placed items
+        /// do not block aiming.
         /// </summary>
         [ThreadStatic] static bool inPlacingPreviewCheck;
 
@@ -1697,18 +1825,17 @@ namespace UniversalDisplayLib
             if (IsEmbedded) return false; // real voxels are the pads; keep stored-item targets visible
             if (capi == null) return false;
 
-            // The explicit outline control must expose placed-item boxes as well as
-            // drawing them. Otherwise a non-stacking held item hides the very flowerpot
-            // (or its contents) whose box the player asked to see.
+            // The explicit outline control must expose placed-item boxes as well as drawing them. Otherwise a
+            // non-stacking held item hides the very flowerpot (or its contents) whose box the player asked to see.
             if (BlockBehaviorDisplaySurfaces.ForceFootprintBox) return false;
 
             ItemSlot held = capi.World.Player?.InventoryManager?.ActiveHotbarSlot;
             BlockSelection sel = capi.World.Player?.CurrentBlockSelection;
             if (held == null || held.Empty || sel?.SelectionBoxId == null) return false;
 
-            // A liquid container is also a displayable item, but its right-click can
-            // pour/fill the precise contained item. Never hide that target in favour
-            // of the floor pad while deciding whether the held container can be placed.
+            // A liquid container is also a displayable item, but its right-click can pour/fill the precise contained
+            // item. Never hide that target in favour of the floor pad while deciding whether the held container can be
+            // placed.
             if (held.Itemstack?.Collectible is ILiquidInterface) return false;
 
             // Slot ids are local to their owning display. A shelf above this stand can use the same ids for different
@@ -1746,7 +1873,9 @@ namespace UniversalDisplayLib
             return true;
         }
 
-        /// <summary>This block's own collision, plus the pieces of other windows' leaves open into it (Guests).</summary>
+        /// <summary>
+        /// This block's own collision, plus the pieces of other windows' leaves open into it (Guests).
+        /// </summary>
         public Cuboidf[] GetCollisionBoxes()
         {
             Cuboidf[] cached = _collisionWithGuests;
@@ -1759,7 +1888,10 @@ namespace UniversalDisplayLib
             return cached;
         }
 
-        /// <summary>What this block takes up for another window's room check: its own collision and every guest's piece but that window's.</summary>
+        /// <summary>
+        /// What this block takes up for another window's room check: its own collision and every guest's piece but that
+        /// window's.
+        /// </summary>
         public Cuboidf[] CollisionExcept(BlockPos asker)
         {
             IEnumerable<Cuboidf> all = OwnCollisionBoxes();
@@ -1775,8 +1907,8 @@ namespace UniversalDisplayLib
             // The window's own piece of its measured box (AutoBoxes Kit); fillers hold the rest
             Cuboidf[] auto = AutoCollisionAt(Pos);
             if (autoLayout.Collision.TryGetValue((0,0,0),out var nativeLocal) && nativeLocal.Length > 0) return auto;
-            // Snapshot for the same reason as GetSelectionBoxes: this is read off the main
-            // thread while InvalidateBoxes can null the field from the network thread.
+            // Snapshot for the same reason as GetSelectionBoxes: this is read off the main thread while InvalidateBoxes
+            // can null the field from the network thread.
             Cuboidf[] cached = _collisionBoxes;
             if (cached != null) return cached;
 
@@ -1804,8 +1936,8 @@ namespace UniversalDisplayLib
                 foreach (Cuboidf box in Block.CollisionBoxes) result.Add(Rotated(box, null));
             }
 
-            // Return the local, not the field — the field can be nulled by a concurrent
-            // InvalidateBoxes between the assignment and the return.
+            // Return the local, not the field — the field can be nulled by a concurrent InvalidateBoxes between the
+            // assignment and the return.
             result.AddRange(ItemCollisionAt(Pos));
             cached = result.ToArray();
             _collisionBoxes = cached;
@@ -1820,9 +1952,9 @@ namespace UniversalDisplayLib
             BlockBehaviorDisplaySurfaces bh = SurfaceBehavior;
             if (bh == null) return result;
 
-            // Same reason as RegenSelectionBoxes: GetItemSize reads the collectible, and an
-            // unresolved stack contributes no cuboid — which would make an occupied slot
-            // look free to collision, stacking and take-out alike.
+            // Same reason as RegenSelectionBoxes: GetItemSize reads the collectible, and an unresolved stack
+            // contributes no cuboid — which would make an occupied slot look free to collision, stacking and take-out
+            // alike.
             inv.ResolveBlocksOrItems();
 
             foreach (var kv in inv.SlotsByslotId)
@@ -1853,9 +1985,9 @@ namespace UniversalDisplayLib
         public string GetCollidingSlotId(DisplaySlotId at, Cuboidf placeBox)
         {
             if (at == null) return null;
-            // An item selection identifies a column exactly. A wider held item can also
-            // overlap a neighbouring column; dictionary order must not redirect stacking
-            // there while the preview and contained interaction target the aimed bowl.
+            // An item selection identifies a column exactly. A wider held item can also overlap a neighbouring column;
+            // dictionary order must not redirect stacking there while the preview and contained interaction target the
+            // aimed bowl.
             if (at.IsPlacedItem && inv.SlotsByslotId.TryGetValue(at.Encoded, out ItemSlot aimed)
                 && aimed is { Empty: false }) return at.Encoded;
             foreach (var entry in ContentCuboids(at.SurfaceIndex))
@@ -1878,11 +2010,10 @@ namespace UniversalDisplayLib
                 if (inv.SlotsByslotId.TryGetValue(direct, out ItemSlot directSlot) && directSlot is { Empty: false }) return direct;
             }
 
-            // Falling back from a pad box, which always reports Y 0. Content cuboids span
-            // one stack level each (loc.Y .. loc.Y + 1), so probing Y 0.1 only ever found
-            // the BOTTOM of a stack — wrenching or taking while aimed at a pad would reach
-            // past the items above it. Take the highest occupied level at this x/z instead,
-            // which is the one actually visible and the one TryStack would have added.
+            // Falling back from a pad box, which always reports Y 0. Content cuboids span one stack level each (loc.Y
+            // .. loc.Y + 1), so probing Y 0.1 only ever found the BOTTOM of a stack — wrenching or taking while aimed
+            // at a pad would reach past the items above it. Take the highest occupied level at this x/z instead, which
+            // is the one actually visible and the one TryStack would have added.
             string topmost = null;
             float topmostY = float.NegativeInfinity;
 
@@ -1902,15 +2033,15 @@ namespace UniversalDisplayLib
 
         public bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
         {
-            // Some forwarding/game interaction paths supply an index without its ID.
-            // Resolve it once before deciding between contained use, taking and stacking.
+            // Some forwarding/game interaction paths supply an index without its ID. Resolve it once before deciding
+            // between contained use, taking and stacking.
             if (blockSel != null && blockSel.SelectionBoxId == null)
             {
                 blockSel = blockSel.Clone();
                 blockSel.SelectionBoxId = AimedBoxId(blockSel);
             }
-            // These parts stop the ray but have no action. Consume the click before it can
-            // fall through to pane toggles, display placement, swapping or held-item use.
+            // These parts stop the ray but have no action. Consume the click before it can fall through to pane
+            // toggles, display placement, swapping or held-item use.
             if (IsHiddenPartBox(AimedBoxId(blockSel))) return true;
 
             // ── LAND CLAIMS. ──────────
@@ -1932,24 +2063,24 @@ namespace UniversalDisplayLib
                 return true;
             }
 
-            // Another window's leaf open into this block (Guests): the click is that window's - open, shut, swap, all as on it
+            // Another window's leaf open into this block (Guests): the click is that window's - open, shut, swap, all
+            // as on it
             if (GuestSelection(blockSel, AimedBoxId(blockSel), out BlockSelection forwarded))
                 return world.BlockAccessor.GetBlock(forwarded.Position).OnBlockInteractStart(world, byPlayer, forwarded);
 
             string boxId = blockSel?.SelectionBoxId;
             ItemSlot held = byPlayer.InventoryManager.ActiveHotbarSlot;
 
-            // WorldData.EntityControls, NOT Entity.Controls — vanilla's own
-            // BEBehaviorDisplay.TryRotate reads exactly this for the same job. The two are
-            // different pipelines: SystemPlayerControl fills Entity.Controls from the local
-            // keyboard and it reaches the server through the synced flags int, so client
-            // and server can disagree about a modifier for a frame. WorldData's set is the
-            // one both sides agree on, and a divergence here shows up as "the tooltip says
-            // one key but a different key works".
+            // WorldData.EntityControls, NOT Entity.Controls — vanilla's own BEBehaviorDisplay.TryRotate reads exactly
+            // this for the same job. The two are different pipelines: SystemPlayerControl fills Entity.Controls from
+            // the local keyboard and it reaches the server through the synced flags int, so client and server can
+            // disagree about a modifier for a frame. WorldData's set is the one both sides agree on, and a divergence
+            // here shows up as "the tooltip says one key but a different key works".
             EntityControls controls = byPlayer.WorldData.EntityControls;
 
-            // The levitating display's menu: sneak + right-click with an empty hand (LevitatingDisplay.cs). The server opens it,
-            // because only the server can check the claim (the entry guard above) - as Taxidermy's adjust window does.
+            // The levitating display's menu: sneak + right-click with an empty hand (LevitatingDisplay.cs). The server
+            // opens it, because only the server can check the claim (the entry guard above) - as Taxidermy's adjust
+            // window does.
             if (controls.Sneak && (held == null || held.Empty) && FloatMenuSpot(blockSel) is { } floatSpot)
             {
                 if (world.Side == EnumAppSide.Server) UniversalDisplayLibMod.OpenFloatMenu(byPlayer as IServerPlayer, Pos, floatSpot);
@@ -2003,7 +2134,7 @@ namespace UniversalDisplayLib
                 int paneIndex = 0;
                 if (boxId != null && boxId.StartsWith("pane", StringComparison.Ordinal))
                 {
-                    int.TryParse(boxId.Substring(4), out paneIndex);
+                    PaneOfBoxId(boxId, out paneIndex);
                 }
                 else if (boxId != null && boxId.StartsWith("frame", StringComparison.Ordinal))
                 {
@@ -2011,7 +2142,8 @@ namespace UniversalDisplayLib
                     int.TryParse(dash > 5 ? boxId.Substring(5, dash - 5) : boxId.Substring(5), out paneIndex);
                 }
 
-                // the pane this click really names, however its box id was written - ToggleWindow leaves latched panes out itself
+                // the pane this click really names, however its box id was written - ToggleWindow leaves latched panes
+                // out itself
                 if (boxId != WindowBoxId && PaneLatched(paneIndex))
                 {
                     (byPlayer as IServerPlayer)?.SendIngameError("latched", Lang.Get("universaldisplaylib:latched-locked"));
@@ -2062,14 +2194,16 @@ namespace UniversalDisplayLib
             DisplaySurface surface = bh.GetSurface(loc.SurfaceIndex);
             if (surface == null) return false;
             if (IsSurfaceStacked(loc.SurfaceIndex)) return false;
+            if (SurfaceShut(surface)) return false;   // in a shut drawer (MovingSurfaces.cs)
 
             ItemSlot held = byPlayer.InventoryManager.ActiveHotbarSlot;
             if (SuppressPlacement(held, byPlayer)) return false;
             string category = surface.DisplayCategory ?? "shelf";
             DisplayableAttributes dattr = BlockBehaviorDisplaySurfaces.GetDisplayableAttributes(held, category);
             if (dattr == null) return false;
-            // The levitating display (LevitatingDisplay.cs): the standalone block's one centred spot, and the old column stacking
-            // onto a base on any display - before free stacking, which would let the item land off-centre.
+            // The levitating display (LevitatingDisplay.cs): the standalone block's one centred spot, and the old
+            // column stacking onto a base on any display - before free stacking, which would let the item land
+            // off-centre.
             if (IsFloatBlock) return TryPutOnFloatBlock(byPlayer, held, surface, dattr, loc);
             if (loc.IsPlacedItem && TryResolveFloatStack(loc, dattr, byPlayer, out DisplaySlotId floatTarget,
                                                          out float floatRot, out bool floatAllowed))
@@ -2079,11 +2213,10 @@ namespace UniversalDisplayLib
 
             Size3i surfaceSize = surface.Size;
 
-            // The player may have turned the item before placing it, which swaps width and
-            // length on a quarter turn — that is the whole point, letting a long item be
-            // fitted across a sill it will not fit along. Every check below therefore works
-            // on the TURNED footprint, and the same angle is stored on the slot afterwards
-            // so the model, the box and the collision all agree from the first frame.
+            // The player may have turned the item before placing it, which swaps width and length on a quarter turn —
+            // that is the whole point, letting a long item be fitted across a sill it will not fit along. Every check
+            // below therefore works on the TURNED footprint, and the same angle is stored on the slot afterwards so the
+            // model, the box and the collision all agree from the first frame.
             int placeRot = PlacementRotation.ForSurface(Api, byPlayer, this, surface);
 
             // AIMING AT AN ITEM ALREADY THERE MEANS STACKING ONTO IT, so inherit that item's angle — and inherit it
@@ -2097,9 +2230,9 @@ namespace UniversalDisplayLib
             {
                 DisplayableAttributes baseAttr = BlockBehaviorDisplaySurfaces
                     .GetDisplayableAttributes(baseSlot, category);
-                // The CHOSEN angle, not StoredRotationDeg — that one adds jitter, and this
-                // value is about to be stored as the new item's chosen angle, which would
-                // then have jitter added again on every read. Each item keeps its own nudge.
+                // The CHOSEN angle, not StoredRotationDeg — that one adds jitter, and this value is about to be stored
+                // as the new item's chosen angle, which would then have jitter added again on every read. Each item
+                // keeps its own nudge.
                 if (baseAttr != null && !PlacementRotation.HasPending(Api, byPlayer)) placeRot = (int)Math.Round(ChosenRotationDeg(loc.Encoded));
             }
 
@@ -2125,21 +2258,19 @@ namespace UniversalDisplayLib
             string collidingSlotId = GetCollidingSlotId(loc, new Cuboidf(fitSize));
             if (collidingSlotId != null)
             {
-                // With free stacking a stack is made by aiming AT the item below (TryPutFreeStack); an aim at the surface
-                // that would overlap an item is refused like any other overlap, as the ghost already shows it in red.
+                // With free stacking a stack is made by aiming AT the item below (TryPutFreeStack); an aim at the
+                // surface that would overlap an item is refused like any other overlap, as the ghost already shows it
+                // in red.
                 if (!FreeStackingEnabled && dattr.Behavior == EnumDisplayableBehavior.Stacking) return TryStack(byPlayer, collidingSlotId, dattr, placeRot);
 
-                // OVERLAP ALLOWED: the collision is DETECTED exactly as before — the stacking
-                // branch above depends on it — it simply stops being a refusal. Turning the
-                // detection off instead would end stacking altogether, which is the trap this
-                // shape avoids.
+                // OVERLAP ALLOWED: the collision is DETECTED exactly as before — the stacking branch above depends on
+                // it — it simply stops being a refusal. Turning the detection off instead would end stacking
+                // altogether, which is the trap this shape avoids.
                 //
-                // The one case still refused is a collision with THIS VERY SLOT. That is not
-                // two items sharing space, it is the same slot id, and placing into it would
-                // either merge silently into the stack already there or fail with no message.
-                // ServerRules, not the local config: on a server this rule is the
-                // server's, and asking our own copy is what stopped the "shelf full"
-                // refusal firing at all - see ServerRules.
+                // The one case still refused is a collision with THIS VERY SLOT. That is not two items sharing space,
+                // it is the same slot id, and placing into it would either merge silently into the stack already there
+                // or fail with no message. ServerRules, not the local config: on a server this rule is the server's,
+                // and asking our own copy is what stopped the "shelf full" refusal firing at all - see ServerRules.
                 if (!ServerRules.ItemOverlapAllowed
                     || collidingSlotId == loc.Encoded)
                 {
@@ -2164,10 +2295,9 @@ namespace UniversalDisplayLib
             DisplaySurface surface = SurfaceBehavior?.GetSurface(loc?.SurfaceIndex ?? -1);
             if (surface == null) return false;
 
-            // rotDeg arrives already resolved by TryPut: the player's pending angle for a
-            // fresh pile, or the base item's angle when stacking onto one. Deciding it there
-            // rather than here matters, because TryPut's bounds and collision checks have to
-            // measure the same footprint the item will end up with.
+            // rotDeg arrives already resolved by TryPut: the player's pending angle for a fresh pile, or the base
+            // item's angle when stacking onto one. Deciding it there rather than here matters, because TryPut's bounds
+            // and collision checks have to measure the same footprint the item will end up with.
 
             DisplaySlotId cursor = loc;
             while (true)
@@ -2177,10 +2307,9 @@ namespace UniversalDisplayLib
                 cursor = cursor.UpCopy();
             }
 
-            // Headroom is judged from where the item would actually REST — the summed heights
-            // of the pile — not from its own height times the level. Same rule as before
-            // otherwise: the base must still be inside the surface, so the topmost item may
-            // overhang it. Tightening that to "the whole item must fit" would retroactively
+            // Headroom is judged from where the item would actually REST — the summed heights of the pile — not from
+            // its own height times the level. Same rule as before otherwise: the base must still be inside the surface,
+            // so the topmost item may overhang it. Tightening that to "the whole item must fit" would retroactively
             // make existing piles illegal.
             if (!UnboundedStacking && StackBaseY(cursor, surface, dattr) >= surface.Size.Height) return false;
 
@@ -2197,22 +2326,21 @@ namespace UniversalDisplayLib
 
             if (moved <= 0) return false;
 
-            // Record the angle it was placed at, so the mesh, the selection box and the
-            // collision all use it immediately. Only when the player actually turned it —
-            // storing 0 would suppress the placement jitter and make a shelf of jars look
-            // machine-stamped.
+            // Record the angle it was placed at, so the mesh, the selection box and the collision all use it
+            // immediately. Only when the player actually turned it — storing 0 would suppress the placement jitter and
+            // make a shelf of jars look machine-stamped.
             //
-            // The CHOSEN angle only. Jitter is added by StoredRotationDeg on every read, so
-            // it stays governed by the config/block/item switches rather than being frozen in
-            // here. A turned item still gets the same natural variation an untouched one does.
+            // The CHOSEN angle only. Jitter is added by StoredRotationDeg on every read, so it stays governed by the
+            // config/block/item switches rather than being frozen in here. A turned item still gets the same natural
+            // variation an untouched one does.
             if (rotDeg != 0)
             {
                 customRotationDegBySlot ??= new Dictionary<string, float>();
                 customRotationDegBySlot[targetSlotId] = rotDeg;
             }
 
-            // The height nudge, same rule and same reason — only stored when the player
-            // actually moved it, so an untouched item keeps no entry at all.
+            // The height nudge, same rule and same reason — only stored when the player actually moved it, so an
+            // untouched item keeps no entry at all.
             float placeHeight = PlacementHeight.For(Api, byPlayer);
             if (placeHeight != 0f)
             {
@@ -2220,22 +2348,28 @@ namespace UniversalDisplayLib
                 customHeightBySlot[targetSlotId] = placeHeight;
             }
 
-            // The size it was placed at, kept on the item itself - see ItemScale.
-            ItemScale.Set(target.Itemstack, PlacementScale.For(Api, byPlayer));
+            // The size it was placed at, kept on the item itself - see ItemScale. its own size if it kept one, the
+            // kind's remembered size, or what the player wound up (remembered for the kind)
+            float? pendingScale = PlacementScale.Pending(Api, byPlayer);
+            ItemScale.Set(target.Itemstack, ItemScale.ForPlacing(Api, byPlayer, target.Itemstack));
+            if (pendingScale.HasValue) ItemScale.Remember(Api, byPlayer, target.Itemstack, pendingScale.Value);
+            // and the tilt it was placed at (ItemTilt), on the item too
+            ItemTilt.Set(target.Itemstack, PlacementTilt.For(Api, byPlayer));
 
-            // If this is the first chiselled block on a lockable surface, it becomes that
-            // surface's permanent design. Here rather than in TryPut/TryStack because both
-            // funnel through this method, so "first" is decided in exactly one place.
+            // If this is the first chiselled block on a lockable surface, it becomes that surface's permanent design.
+            // Here rather than in TryPut/TryStack because both funnel through this method, so "first" is decided in
+            // exactly one place.
             ClaimLockIfFirst(targetSlotId, target);
 
-            // One turn, one placement. Stacking inherits from the item below, so a pile is
-            // still uniform without pressing the key again.
+            // One turn, one placement. Stacking inherits from the item below, so a pile is still uniform without
+            // pressing the key again.
             PlacementRotation.ResetAfterPlacing(Api, byPlayer, Pos, targetSlotId);
 
-            // The nudge is NOT inherited when stacking, unlike the angle — see
-            // PlacementHeight.ResetAfterPlacing for why.
+            // The nudge is NOT inherited when stacking, unlike the angle — see PlacementHeight.ResetAfterPlacing for
+            // why.
             PlacementHeight.ResetAfterPlacing(Api, byPlayer);
             PlacementScale.ResetAfterPlacing(Api, byPlayer);
+            PlacementTilt.ResetAfterPlacing(Api, byPlayer);
 
             OnContentsChanged();
 
@@ -2252,6 +2386,7 @@ namespace UniversalDisplayLib
             if (RefuseFreeSupportEdit(slotId)) return true;
             bool freeTaken = freeStacks.ContainsKey(slotId);
             if (IsSlotSurfaceStacked(slotId)) return false;
+            if (SlotSurfaceShut(slotId)) return false;   // in a shut drawer (MovingSurfaces.cs)
 
             // A locked chiselled design is not takeable by hand — see IsSlotLocked. Break the block and it drops with
             // everything else.
@@ -2270,7 +2405,8 @@ namespace UniversalDisplayLib
             if (slot == null || slot.Empty) return false;
 
             ItemStack taken = slot.TakeOut(1);
-            ItemScale.Strip(taken);   // its display size stays behind, so it stacks in an inventory as before
+            ItemScale.StripIfStacks(taken);   // a stacking item leaves its display size behind; one that does not stack keeps it
+            ItemTilt.Strip(taken);            // the tilt is how it sat on the display - never kept
             var pickupSound = DisplayItemSounds.Resolve(taken, true);
             if (!byPlayer.InventoryManager.TryGiveItemstack(taken) && taken != null && taken.StackSize > 0)
             {
@@ -2278,9 +2414,8 @@ namespace UniversalDisplayLib
             }
             if (taken != null) DisplayItemSounds.Play(Api.World, pickupSound, byPlayer.Entity);
 
-            // Drop the taken item's angle FIRST. Doing it after the collapse below deleted
-            // the angle of whatever had just moved down into this slot instead. The height
-            // nudge is keyed the same way and goes with it.
+            // Drop the taken item's angle FIRST. Doing it after the collapse below deleted the angle of whatever had
+            // just moved down into this slot instead. The height nudge is keyed the same way and goes with it.
             customRotationDegBySlot?.Remove(slotId);
             customHeightBySlot?.Remove(slotId);
 
@@ -2324,10 +2459,9 @@ namespace UniversalDisplayLib
                 customHeightBySlot?.Remove(gap.Encoded);
                 customHeightBySlot?.Remove(above.Encoded);
 
-                // THE LOCK TRAVELS, like the angle. A locked design can sit above a takeable
-                // item — take that item and the design slides down into the gap, so a claim
-                // left on the old slot id would point at a slot the design has left and the
-                // design would come loose.
+                // THE LOCK TRAVELS, like the angle. A locked design can sit above a takeable item — take that item and
+                // the design slides down into the gap, so a claim left on the old slot id would point at a slot the
+                // design has left and the design would come loose.
                 if (lockedSlotBySurface != null
                     && gap.SurfaceIndex == above.SurfaceIndex
                     && lockedSlotBySurface.TryGetValue(above.SurfaceIndex, out string claimed)
@@ -2361,8 +2495,8 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Places the player's held item at a point on this block's surfaces, exactly as a click on the placement pad
         /// under that point would - claims, fit, stacking and the chosen angle included. For another mod's code that
-        /// has just put the block down and wants the item that started it placed where the player aimed
-        /// (Universal Ground Storage). <paramref name="hitInBlock"/> is in block units, 0-1 on each axis.
+        /// has just put the block down and wants the item that started it placed where the player aimed (Universal
+        /// Ground Storage). <paramref name="hitInBlock"/> is in block units, 0-1 on each axis.
         /// </summary>
         public bool TryPutAt(IPlayer byPlayer, Vec3d hitInBlock)
         {
@@ -2378,7 +2512,9 @@ namespace UniversalDisplayLib
             return selection != null && OnBlockInteractStart(Api.World, byPlayer, selection);
         }
 
-        /// <summary>A selection naming the placement pad under a point of this block (0-1 units, x and z), or null.</summary>
+        /// <summary>
+        /// A selection naming the placement pad under a point of this block (0-1 units, x and z), or null.
+        /// </summary>
         public BlockSelection PadSelectionAt(Vec3d hitInBlock)
             => PadSelectionAt(hitInBlock, null);
 
@@ -2425,9 +2561,8 @@ namespace UniversalDisplayLib
         private volatile RotatedPadCache _rotatedPads;
 
         /// <summary>
-        /// The random resting angle an item is given on placement, from its
-        /// <c>RandYRotAngle</c> (30 by default, so ±15°). Deterministic from the position
-        /// and slot, so it never needs storing and survives a reload unchanged.
+        /// The random resting angle an item is given on placement, from its <c>RandYRotAngle</c> (30 by default, so
+        /// ±15°). Deterministic from the position and slot, so it never needs storing and survives a reload unchanged.
         /// </summary>
         private float PlacementJitterDeg(string slotId, DisplayableAttributes dattr)
         {
@@ -2456,26 +2591,24 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The angle an item in this slot actually sits at, in the surface's own frame:
-        /// its wrenched angle if it has one, otherwise its placement jitter, plus the
-        /// surface's facing. Exactly the terms <see cref="BuildSlotMatrix"/> feeds the mesh,
-        /// which is the point — the footprint has to be derived from the same number the
-        /// model is, or the two disagree.
+        /// The angle an item in this slot actually sits at, in the surface's own frame: its wrenched angle if it has
+        /// one, otherwise its placement jitter, plus the surface's facing. Exactly the terms <see
+        /// cref="BuildSlotMatrix"/> feeds the mesh, which is the point — the footprint has to be derived from the same
+        /// number the model is, or the two disagree.
         ///
-        /// The surface facing is included for correctness rather than for present need: no
-        /// shipped surface faces 90° or 270°, so today it never changes a footprint. One that
-        /// did would turn every item on it a quarter turn, and the boxes must follow.
+        /// The surface facing is included for correctness rather than for present need: no shipped surface faces 90° or
+        /// 270°, so today it never changes a footprint. One that did would turn every item on it a quarter turn, and
+        /// the boxes must follow.
         /// </summary>
         /// <summary>
-        /// The angle STORED against a slot — its wrenched value if it has one, otherwise its
-        /// placement jitter. Deliberately excludes the surface facing, because that is added
-        /// separately by everything that renders or measures; this is the number that would
-        /// be written into <c>customRotationDegBySlot</c>, so it is what a new item copying
-        /// an existing one should take.
+        /// The angle STORED against a slot — its wrenched value if it has one, otherwise its placement jitter.
+        /// Deliberately excludes the surface facing, because that is added separately by everything that renders or
+        /// measures; this is the number that would be written into <c>customRotationDegBySlot</c>, so it is what a new
+        /// item copying an existing one should take.
         /// </summary>
         /// <summary>
-        /// The angle explicitly chosen for a slot — placed-at or wrenched-to — with no jitter.
-        /// This is what is stored, and what one item should copy from another.
+        /// The angle explicitly chosen for a slot — placed-at or wrenched-to — with no jitter. This is what is stored,
+        /// and what one item should copy from another.
         /// </summary>
         private float ChosenRotationDeg(string slotId)
         {
@@ -2506,14 +2639,12 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Whether the item in this slot would still fit if turned to <paramref name="rotDeg"/>.
-        /// Checks the same two things placement does — inside the surface, and clear of the
-        /// other items — against the ROTATED footprint.
+        /// Whether the item in this slot would still fit if turned to <paramref name="rotDeg"/>. Checks the same two
+        /// things placement does — inside the surface, and clear of the other items — against the ROTATED footprint.
         ///
-        /// Its own cuboid is in that list, so a self-hit is ignored; anything else is a real
-        /// overlap. Returns true when the item, surface or size cannot be resolved: refusing
-        /// to rotate because something failed to resolve would be a worse failure than
-        /// allowing it.
+        /// Its own cuboid is in that list, so a self-hit is ignored; anything else is a real overlap. Returns true when
+        /// the item, surface or size cannot be resolved: refusing to rotate because something failed to resolve would
+        /// be a worse failure than allowing it.
         /// </summary>
         private bool RotationFits(string slotId, float rotDeg)
         {
@@ -2560,29 +2691,25 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Entry point for the mouse-wheel path, which arrives as a packet rather than
-        /// through OnBlockInteractStart. Same code as the wrench so the two cannot behave
-        /// differently — including refusing when the turn would not fit.
+        /// Entry point for the mouse-wheel path, which arrives as a packet rather than through OnBlockInteractStart.
+        /// Same code as the wrench so the two cannot behave differently — including refusing when the turn would not
+        /// fit.
         /// </summary>
-        /// <param name="stepDeg">
-        /// The step the player asked for, passed straight through to TryRotateItem, which
-        /// bounds it. 0 means "not supplied" and falls back to this side's config.
-        /// </param>
+        /// <param name="stepDeg"> The step the player asked for, passed straight through to TryRotateItem, which bounds
+        /// it. 0 means "not supplied" and falls back to this side's config. </param>
         public bool RotateStoredItem(string slotId, IPlayer byPlayer, bool reverse, float stepDeg = 0f)
         {
             if (IsEmbedded && byPlayer != null && !Api.World.Claims.TryAccess(byPlayer, Pos, EnumBlockAccessFlags.Use)) return false;
             // TryGetValue, not inv[...]: the id comes from a client packet, and the indexer would CREATE a slot for it
             if (slotId == null || !inv.SlotsByslotId.TryGetValue(slotId, out ItemSlot stored) || stored is not { Empty: false }) return false;
 
-            // A locked design does not turn. "Once placed is placed" has to cover this and
-            // the nudge as well as taking, or a chiselled insert can still be spun in its
-            // frame by anyone — on a window that is arguably worse than removing it, because
-            // the owner may not notice.
+            // A locked design does not turn. "Once placed is placed" has to cover this and the nudge as well as taking,
+            // or a chiselled insert can still be spun in its frame by anyone — on a window that is arguably worse than
+            // removing it, because the owner may not notice.
             //
-            // The refusal is enforced HERE, server-side, because that is where the packet
-            // lands and the client cannot be trusted with it. The player is told on the
-            // CLIENT, in UniversalDisplayLibMod.TryWheelRotate, which is the only side that
-            // can raise an ingame error at all.
+            // The refusal is enforced HERE, server-side, because that is where the packet lands and the client cannot
+            // be trusted with it. The player is told on the CLIENT, in UniversalDisplayLibMod.TryWheelRotate, which is
+            // the only side that can raise an ingame error at all.
             if (IsSlotLocked(slotId)) return false;
 
             return TryRotateItem(slotId, byPlayer, reverse, stepDeg);
@@ -2591,16 +2718,13 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Raise or lower an item already on a surface, from the sneak+wheel packet.
         ///
-        /// Normal shelves retain their free height nudge within the configured limit.
-        /// Embedded storage additionally checks the real floor, walls, roof and items.
+        /// Normal shelves retain their free height nudge within the configured limit. Embedded storage additionally
+        /// checks the real floor, walls, roof and items.
         /// </summary>
-        /// <param name="stepVoxels">
-        /// The step the PLAYER asked for, from their own config, arriving in the packet.
-        /// Bounded here to the same range the config itself allows - the step is a
-        /// preference, but it is still a number off the network and 0 or 1e9 would be as
-        /// broken as it sounds. 0 or less means the sender said nothing, so fall back to
-        /// this side's config, which is what an older client will do.
-        /// </param>
+        /// <param name="stepVoxels"> The step the PLAYER asked for, from their own config, arriving in the packet.
+        /// Bounded here to the same range the config itself allows - the step is a preference, but it is still a number
+        /// off the network and 0 or 1e9 would be as broken as it sounds. 0 or less means the sender said nothing, so
+        /// fall back to this side's config, which is what an older client will do. </param>
         public bool AdjustStoredItemHeight(string slotId, bool down, float stepVoxels = 0f)
             => AdjustStoredItemHeight(slotId, down, stepVoxels, null);
 
@@ -2632,16 +2756,14 @@ namespace UniversalDisplayLib
             }
             if (IsEmbedded && !freeStacks.ContainsKey(slotId) && !EmbeddedEditFits(slotId, null, wanted, player)) return true;
 
-            // An entry of exactly 0 is the same as no entry, so drop it rather than saving a
-            // key that says "unchanged" — nudging an item back to where it started should
-            // leave the block as it was before anyone touched it.
+            // An entry of exactly 0 is the same as no entry, so drop it rather than saving a key that says "unchanged"
+            // — nudging an item back to where it started should leave the block as it was before anyone touched it.
             if (wanted == 0f) customHeightBySlot.Remove(slotId);
             else customHeightBySlot[slotId] = wanted;
             if (IsEmbedded) RefreshEmbeddedEffects();
 
-            // Boxes with the meshes, for the reason spelled out in TryRotateItem: they are
-            // derived from item state, so a stale set outlives the change and the item
-            // becomes unclickable where it now is.
+            // Boxes with the meshes, for the reason spelled out in TryRotateItem: they are derived from item state, so
+            // a stale set outlives the change and the item becomes unclickable where it now is.
             InvalidateBoxes();
             MarkMeshesDirty();
             MarkDirty(true);
@@ -2649,10 +2771,50 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Size an item already on a surface up or down one step, from the Resize key + wheel packet.
-        /// Refused, like raising, while something rests on it; refused when the new size does not fit where it sits -
-        /// the size is tried on the item and the same check a turn uses decides, then put back if it fails.
+        /// Size an item already on a surface up or down one step, from the Resize key + wheel packet. Refused, like
+        /// raising, while something rests on it; refused when the new size does not fit where it sits - the size is
+        /// tried on the item and the same check a turn uses decides, then put back if it fails.
         /// </summary>
+        /// <summary>
+        /// Tilt an item already here a step forward / back or sideways (the mouse wheel in a tilt mode). Refused - and
+        /// put back - when the tilted item would not fit, as a resize is. <paramref name="stepDeg"/> is the player's
+        /// own step, bounded here.
+        /// </summary>
+        public bool AdjustStoredItemTilt(string slotId, bool sideways, bool down, int stepDeg, IPlayer player)
+        {
+            if (RefuseFreeSupportEdit(slotId)) return false;
+            if (slotId == null || !inv.SlotsByslotId.TryGetValue(slotId, out ItemSlot slot) || slot == null || slot.Empty) return false;
+            if (IsSlotLocked(slotId)) return false;
+            if (IsEmbedded && player != null && !Api.World.Claims.TryAccess(player, Pos, EnumBlockAccessFlags.Use)) return false;
+
+            int step = Math.Clamp(stepDeg > 0 ? stepDeg : PlacementTilt.Step, 5, 90) * (down ? -1 : 1);
+            var current = ItemTilt.Of(slot.Itemstack);
+            var wanted = sideways ? (current.Forward, current.Sideways + step) : (current.Forward + step, current.Sideways);
+
+            ItemTilt.Set(slot.Itemstack, wanted);
+            bool fits;
+            if (freeStacks.ContainsKey(slotId))
+            {
+                var freeLoc = DisplaySlotId.Decode(slotId);
+                var plane = SurfaceBehavior?.GetSurface(freeLoc?.SurfaceIndex ?? -1);
+                var props = plane == null ? null : BlockBehaviorDisplaySurfaces.GetDisplayableAttributes(slot, plane.DisplayCategory);
+                fits = props != null && FreePlacementFits(freeLoc, props, ChosenRotationDeg(slotId), ChosenHeightVoxels(slotId), player);
+            }
+            else fits = IsEmbedded ? EmbeddedEditFits(slotId, null, null, player) : RotationFits(slotId, ChosenRotationDeg(slotId));
+
+            if (!fits)
+            {
+                ItemTilt.Set(slot.Itemstack, current);
+                return true;   // handled: refusing is a result
+            }
+
+            if (IsEmbedded) RefreshEmbeddedEffects();
+            InvalidateBoxes();
+            MarkMeshesDirty();
+            MarkDirty(true);
+            return true;
+        }
+
         public bool AdjustStoredItemScale(string slotId, bool down, IPlayer player)
         {
             if (RefuseFreeSupportEdit(slotId)) return false;
@@ -2681,6 +2843,10 @@ namespace UniversalDisplayLib
                 return true;   // handled: refusing is a result
             }
 
+            // the next one of its kind is placed at this size (a stacking item - one that does not stack keeps it on
+            // itself)
+            ItemScale.Remember(Api, player, slot.Itemstack, wanted);
+
             if (IsEmbedded) RefreshEmbeddedEffects();
             InvalidateBoxes();
             MarkMeshesDirty();
@@ -2688,10 +2854,8 @@ namespace UniversalDisplayLib
             return true;
         }
 
-        /// <param name="stepDeg">
-        /// The step the PLAYER asked for, bounded here for the reason AdjustStoredItemHeight
-        /// gives. 0 or less falls back to this side's config.
-        /// </param>
+        /// <param name="stepDeg"> The step the PLAYER asked for, bounded here for the reason AdjustStoredItemHeight
+        /// gives. 0 or less falls back to this side's config. </param>
         private bool TryRotateItem(string slotId, IPlayer byPlayer, bool reverse, float stepDeg = 0f)
         {
             // Turning an item with others on top is allowed.
@@ -2708,9 +2872,9 @@ namespace UniversalDisplayLib
 
             float wanted = (current + (reverse ? -step : step) + 360f) % 360f;
 
-            // Turning an item can change the space it needs — a quarter turn swaps width and
-            // length — so it may no longer fit where it sits. Check before committing, or a
-            // rotated item silently overlaps its neighbour or hangs off the sill.
+            // Turning an item can change the space it needs — a quarter turn swaps width and length — so it may no
+            // longer fit where it sits. Check before committing, or a rotated item silently overlaps its neighbour or
+            // hangs off the sill.
             if (!(freeStacks.ContainsKey(slotId) ? RotationFits(slotId,wanted)
                 : IsEmbedded ? EmbeddedEditFits(slotId, wanted, null, byPlayer) : RotationFits(slotId, wanted)))
             {
@@ -2761,8 +2925,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Server: a click on the window's one measured box. Every pane moves together: the shut ones open if
-        /// any pane is shut, otherwise all close (step 1 of the AutoBoxes rebuild - one box, not one per leaf).
+        /// Server: a click on the window's one measured box. Every pane moves together: the shut ones open if any pane
+        /// is shut, otherwise all close (step 1 of the AutoBoxes rebuild - one box, not one per leaf).
         /// </summary>
         public void ToggleWindow(IPlayer byPlayer = null)
         {
@@ -2784,15 +2948,23 @@ namespace UniversalDisplayLib
             if (groups == null || index < 0 || index >= groups.Length) return;
 
             FrameBoxGroup group = groups[index];
-            // A group with only static boxes has nothing to open - one naming an animation does,
-            // boxes or not (a measured window's JSON has none)
+            // A group with only static boxes has nothing to open - one naming an animation does, boxes or not (a
+            // measured window's JSON has none)
             if (group.OpenFrameBox == null && group.ClosedFrameBox == null && string.IsNullOrEmpty(group.AnimOpen)) return;
 
             if (index >= paneStates.Length) ClampPaneStatesToBlock();
             if (index >= paneStates.Length) return;
 
-            // Opening: the full swing if every block it reaches has room, else the pane's fallback (90 degrees),
-            // else not at all. Server only, like this method.
+            // needsOpen (a lid on a drawer): opens only while that pane is open; shutting a pane shuts what needs it
+            // first, then this one once those have finished (MovingSurfaces.cs)
+            if (Api?.Side == EnumAppSide.Server)
+            {
+                if (!paneStates[index] && !PaneUsable(index)) return;
+                if (paneStates[index] && HasOpenDependents(index)) { CloseInOrder(index, byPlayer); return; }
+            }
+
+            // Opening: the full swing if every block it reaches has room, else the pane's fallback (90 degrees), else
+            // not at all. Server only, like this method.
             if (!paneStates[index] && Api?.Side == EnumAppSide.Server)
             {
                 var fallback = Block?.GetBehavior<Reach.BlockBehaviorUDAutoBoxes>()?.FallbackFor(index);
@@ -2811,13 +2983,13 @@ namespace UniversalDisplayLib
                 return;
             }
 
-            // One block entity for the whole window, tall or not: the block entity sync carries
-            // the pane state and how far it opened together, so the client animates once.
+            // One block entity for the whole window, tall or not: the block entity sync carries the pane state and how
+            // far it opened together, so the client animates once.
             SetPaneState(index, !paneStates[index]);
 
-            // The open/closed variant sync lives in SetPaneState, so every path that
-            // changes a pane keeps it in step. The sound is each client's (DisplaySoundHandler.PlaySlideSound), so
-            // every player's own volume setting applies.
+            // The open/closed variant sync lives in SetPaneState, so every path that changes a pane keeps it in step.
+            // The sound is each client's (DisplaySoundHandler.PlaySlideSound), so every player's own volume setting
+            // applies.
         }
 
         private void SyncStateVariant()
@@ -2862,14 +3034,13 @@ namespace UniversalDisplayLib
         // ── Animation ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Rebuilds the animator when it no longer matches the block or the mesh
-        /// angle it was built for. Returns true if it re-initialised.
+        /// Rebuilds the animator when it no longer matches the block or the mesh angle it was built for. Returns true
+        /// if it re-initialised.
         ///
-        /// Change-detection on FromTreeAttributes is not enough: the client runs
-        /// TryPlaceBlock itself and sets MeshAngleRad locally, so by the time the
-        /// server's value arrives there is no change left to notice — and the
-        /// renderer keeps the rotation of 0 it was constructed with. ExchangeBlock
-        /// has the mirror problem, keeping the block entity across a block change.
+        /// Change-detection on FromTreeAttributes is not enough: the client runs TryPlaceBlock itself and sets
+        /// MeshAngleRad locally, so by the time the server's value arrives there is no change left to notice — and the
+        /// renderer keeps the rotation of 0 it was constructed with. ExchangeBlock has the mirror problem, keeping the
+        /// block entity across a block change.
         /// </summary>
         /// <summary>
         /// Turns <c>animatedElements</c> into the path form SelectiveElements needs.
@@ -2883,9 +3054,8 @@ namespace UniversalDisplayLib
         ///    nothing. So `["Animation Origin"]` keeps just the origin marker, which
         ///    has no faces, and the animated mesh comes out empty.
         ///
-        /// `"Name/*"` is the form that keeps the element and everything under it —
-        /// the same convention vanilla's cabinet uses for its doorElements.
-        /// Content therefore writes plain names and this adds the suffix.
+        /// `"Name/*"` is the form that keeps the element and everything under it — the same convention vanilla's
+        /// cabinet uses for its doorElements. Content therefore writes plain names and this adds the suffix.
         /// </summary>
         private static string[] ToSelectiveElementPaths(string[] elementNames)
         {
@@ -2922,13 +3092,12 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Whether this block's materials (wood, glass...) are known yet.
         ///
-        /// They arrive in OnBlockPlaced or FromTreeAttributes, both of which run
-        /// *after* Initialize. Building the animator or the block mesh before then bakes
-        /// the shape's default textures in, and the corrected rebuild a frame or two
-        /// later is the visible pop from generic to matching material.
+        /// They arrive in OnBlockPlaced or FromTreeAttributes, both of which run *after* Initialize. Building the
+        /// animator or the block mesh before then bakes the shape's default textures in, and the corrected rebuild a
+        /// frame or two later is the visible pop from generic to matching material.
         ///
-        /// The attempt budget stops a block placed without materials (a stack with no
-        /// `types`) from staying invisible forever - it draws in the shape's own textures.
+        /// The attempt budget stops a block placed without materials (a stack with no `types`) from staying invisible
+        /// forever - it draws in the shape's own textures.
         /// </summary>
         private bool MaterialsReady
         {
@@ -2952,7 +3121,7 @@ namespace UniversalDisplayLib
             // on the GPU and 4-5 renderers called every frame.
             if (!Animates)
             {
-                if (animUtil != null) { ReleaseAnimTick(); animUtil.Dispose(); animUtil = null; _animatorShapeKey = null; _animatorAngleRad = float.NaN; }
+                if (animUtil != null) { ForgetDrawerModel(); ReleaseAnimTick(); animUtil.Dispose(); animUtil = null; _animatorShapeKey = null; _animatorAngleRad = float.NaN; }
                 return false;
             }
 
@@ -2969,9 +3138,8 @@ namespace UniversalDisplayLib
             // a new animator has none of the wobble's held animation (WindWobble.cs): start that over from shut
             ForgetWobbles();
 
-            // The pose right after a build is placement or chunk load, not a player
-            // opening something — jump straight to it instead of animating from the
-            // default pose. Scoped to the first update after a build so ordinary
+            // The pose right after a build is placement or chunk load, not a player opening something — jump straight
+            // to it instead of animating from the default pose. Scoped to the first update after a build so ordinary
             // toggles still ease normally.
             _snapNextAnimationUpdate = true;
             return true;
@@ -3023,7 +3191,9 @@ namespace UniversalDisplayLib
 
         PaneAnimTicker _animTicker;
 
-        /// <summary>Calls the animation util's frame update ahead of every RenderOrder 1 renderer (see TakeOverAnimTick).</summary>
+        /// <summary>
+        /// Calls the animation util's frame update ahead of every RenderOrder 1 renderer (see TakeOverAnimTick).
+        /// </summary>
         sealed class PaneAnimTicker : IRenderer
         {
             readonly AnimationUtil util;
@@ -3048,6 +3218,7 @@ namespace UniversalDisplayLib
             _animatorAngleRad = MeshAngleRad;
 
             ReleaseAnimTick();
+            ForgetDrawerModel();   // the items go back into the block's mesh until the new model has them (MovingSurfaces.cs)
             animUtil?.Dispose();
             animUtil = new BlockEntityAnimationUtil(capi, this);
             TakeOverAnimTick();
@@ -3072,13 +3243,16 @@ namespace UniversalDisplayLib
                 var meta = new TesselationMetaData
                 {
                     TexSource = texSource,
-                    IgnoreElements = SurfaceBehavior?.SurfaceElementNames,
+                    IgnoreElements = (SurfaceBehavior?.SurfaceElementNames ?? Array.Empty<string>()).ToArray(),
                     SelectiveElements = ToSelectiveElementPaths(animatedElements)
                 };
 
                 MeshData animMesh = animUtil.CreateMesh(Block.Code.ToString(), animShape, out Shape resultingShape, texSource, meta);
                 animUtil.InitializeAnimator(cacheKey, animMesh, resultingShape,
                     new Vec3f(0f, MeshAngleRad * GameMath.RAD2DEG, 0f));
+                // a drawer's items go into this model (MovingSurfaces.cs)
+                _animBaseMesh = animMesh;
+                RebuildDrawerModel();
             }
             catch (Exception e)
             {
@@ -3102,16 +3276,13 @@ namespace UniversalDisplayLib
             bool snap = _snapNextAnimationUpdate;
             _snapNextAnimationUpdate = false;
 
-            // Ease speeds are deliberately near-instant, and the motion comes from
-            // AnimationSpeed alone.
+            // Ease speeds are deliberately near-instant, and the motion comes from AnimationSpeed alone.
             //
-            // These panes are authored as complete transitions — "closed" frame 0 is the
-            // open pose — so the keyframes already describe the whole movement. Blending
-            // them in gradually on top of BlendMode.Add double-counts: a window held open
-            // contributes its -15 while the incoming close animation contributes -15 from
-            // its own frame 0, swinging to -30 before settling. That is the bounce.
-            // Easing out faster instead leaves a gap where the pose collapses to default,
-            // which is the snap. Full weight on both sides avoids both.
+            // These panes are authored as complete transitions — "closed" frame 0 is the open pose — so the keyframes
+            // already describe the whole movement. Blending them in gradually on top of BlendMode.Add double-counts: a
+            // window held open contributes its -15 while the incoming close animation contributes -15 from its own
+            // frame 0, swinging to -30 before settling. That is the bounce. Easing out faster instead leaves a gap
+            // where the pose collapses to default, which is the snap. Full weight on both sides avoids both.
             float speed = snap ? 1000f : (UniversalDisplayLibConfig.Current?.AnimationSpeedValue ?? 1f);
 
             // EaseInSpeed is NOT in per-second terms. Vanilla scales dt by the animation speed BEFORE applying it
@@ -3133,8 +3304,9 @@ namespace UniversalDisplayLib
             {
                 FrameBoxGroup group = groups[i];
                 if (string.IsNullOrEmpty(group.AnimOpen) || string.IsNullOrEmpty(group.AnimClose)) continue;
-                // wobbling in the wind: its frame is set by hand (WindWobble.cs) - unless it has just been opened (or, an
-                // open wobble, shut), when the held animation gets its speed back and the ordinary change goes on from there
+                // wobbling in the wind: its frame is set by hand (WindWobble.cs) - unless it has just been opened (or,
+                // an open wobble, shut), when the held animation gets its speed back and the ordinary change goes on
+                // from there
                 if (WobbleHolds(i)) continue;
 
                 // opened to its fallback (90 degrees, no room for the full swing): that pair plays instead
@@ -3151,8 +3323,8 @@ namespace UniversalDisplayLib
 
                 if (!animUtil.activeAnimationsByAnimCode.ContainsKey(target))
                 {
-                    // Halloween: a haunted pane SLAMS shut - its close plays SlamSpeedFactor times faster
-                    // (a rattling pane flaps both ways at that speed)
+                    // Halloween: a haunted pane SLAMS shut - its close plays SlamSpeedFactor times faster (a rattling
+                    // pane flaps both ways at that speed)
                     float paneSpeed = !snap && (_rattle || _slamFast && !paneStates[i]) ? speed * SlamSpeedFactor : speed;
                     // and a haunted pane CREEPS open
                     if (!snap && !_rattle && _hauntOpenSeen == i && paneStates[i]) paneSpeed = speed * HauntOpenSpeedFactor;
@@ -3184,7 +3356,8 @@ namespace UniversalDisplayLib
         {
             if (capi == null) return false;
 
-            // Read before _floatingSlots is: a change made during this pass then counts as not drawn yet (RecheckLeftOutRedraw)
+            // Read before _floatingSlots is: a change made during this pass then counts as not drawn yet
+            // (RecheckLeftOutRedraw)
             _leftOutDrawn = _leftOutVersion;
 
             // Resolve BEFORE generating. GenerateMeshes reads slot.Itemstack.Collectible for every slot; on an
@@ -3192,9 +3365,8 @@ namespace UniversalDisplayLib
             // meshesGenerated is still set to true so the item stays invisible until something else invalidates.
             inv.ResolveBlocksOrItems();
 
-            // ExchangeBlock (open/closed variant sync, and wrenchSwapTo) swaps the block
-            // out from under a surviving block entity without any callback, so compare
-            // against what the meshes were actually built for.
+            // ExchangeBlock (open/closed variant sync, and wrenchSwapTo) swaps the block out from under a surviving
+            // block entity without any callback, so compare against what the meshes were actually built for.
             if (_meshBlockId != Block.Id)
             {
                 _meshBlockId = Block.Id;
@@ -3202,7 +3374,10 @@ namespace UniversalDisplayLib
                 InvalidateBoxes();
             }
 
+            bool regenerate = !meshesGenerated;
             if (!meshesGenerated) GenerateMeshes();
+            // the drawer's items changed or moved: its animated model is rebuilt with them (MovingSurfaces.cs)
+            if (regenerate && meshesGenerated) QueueDrawerModel();
 
             // SNAPSHOT, because this runs on the TESSELATION THREAD: enumerating the live collection throws "Collection
             // was modified" whenever the main thread touches the inventory during a pass. `SlotsSnapshot` also swallows
@@ -3212,10 +3387,10 @@ namespace UniversalDisplayLib
                 ItemSlot slot = kv.Value;
                 if (slot.Empty || slot.Itemstack?.Collectible?.Code == null) continue;
                 if (_floatingSlots.ContainsKey(kv.Key)) continue;   // Halloween: drawn on its own while it floats (FloatingItemRenderer)
+                if (SlotInDrawerModel(kv.Key)) continue;            // in a drawer: drawn in the drawer's animated model (MovingSurfaces.cs)
 
-                // Recompute rather than skip when the transform is missing: a slot
-                // dropped during generation would otherwise stay invisible until the
-                // next invalidation, which is what happened on the first interaction
+                // Recompute rather than skip when the transform is missing: a slot dropped during generation would
+                // otherwise stay invisible until the next invalidation, which is what happened on the first interaction
                 // after a world load.
                 if (!TfMatrices.TryGetValue(kv.Key, out float[] matrix))
                 {
@@ -3226,10 +3401,9 @@ namespace UniversalDisplayLib
 
                 MeshData mesh = GetCachedItemMesh(slot);
 
-                // The cache key includes the stack's contents for anything
-                // implementing IContainedMeshSource, so emptying a bowl changes the
-                // key. Build on demand rather than silently drawing nothing — that
-                // is what left items invisible but still selectable.
+                // The cache key includes the stack's contents for anything implementing IContainedMeshSource, so
+                // emptying a bowl changes the key. Build on demand rather than silently drawing nothing — that is what
+                // left items invisible but still selectable.
                 if (mesh == null)
                 {
                     DisplayableAttributes dattr = BlockBehaviorDisplaySurfaces
@@ -3241,14 +3415,11 @@ namespace UniversalDisplayLib
                 if (mesh != null) mesher.AddMeshData(mesh, matrix);
             }
 
-            // blockMesh excludes the animated elements by construction (see
-            // BuildBlockMesh), so it can be added unconditionally. Gating this on
-            // "is an animation currently playing" is racy: OnTesselation runs on
-            // the tesselation thread and can fire before the animator exists,
-            // baking a static copy into the chunk that then never moves — the
-            // classic leftover-ghost when static and animated geometry share a
-            // shape file.
-            // the item meshes exist now: outlines that fell back to the written size are measured again
+            // blockMesh excludes the animated elements by construction (see BuildBlockMesh), so it can be added
+            // unconditionally. Gating this on "is an animation currently playing" is racy: OnTesselation runs on the
+            // tesselation thread and can fire before the animator exists, baking a static copy into the chunk that then
+            // never moves — the classic leftover-ghost when static and animated geometry share a shape file. the item
+            // meshes exist now: outlines that fell back to the written size are measured again
             if (_itemBoxNeedsMesh)
             {
                 _itemBoxNeedsMesh = false;
@@ -3270,18 +3441,16 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Where an item aimed at an OCCUPIED slot would actually land if stacked, the angle it
-        /// would inherit, and whether it would be allowed at all.
+        /// Where an item aimed at an OCCUPIED slot would actually land if stacked, the angle it would inherit, and
+        /// whether it would be allowed at all.
         ///
-        /// **Mirrors TryPut and TryStack deliberately**, and lives here rather than in the
-        /// behaviour because the inventory and the stored angles do. The ghost showing one
-        /// thing while the placement does another is the failure this is written to avoid —
-        /// a preview that lies is worse than no preview.
+        /// **Mirrors TryPut and TryStack deliberately**, and lives here rather than in the behaviour because the
+        /// inventory and the stored angles do. The ghost showing one thing while the placement does another is the
+        /// failure this is written to avoid — a preview that lies is worse than no preview.
         ///
-        /// The angle is the BASE item's chosen angle, not the player's pending one: stacking
-        /// inherits it, and TryPut resolves it before its own fit checks for that reason.
-        /// `ChosenRotationDeg` rather than the stored value, so the base item's random jitter
-        /// is not compounded onto the copy above it.
+        /// The angle is the BASE item's chosen angle, not the player's pending one: stacking inherits it, and TryPut
+        /// resolves it before its own fit checks for that reason. `ChosenRotationDeg` rather than the stored value, so
+        /// the base item's random jitter is not compounded onto the copy above it.
         /// </summary>
         public bool TryResolveStackTarget(DisplaySlotId aimed, DisplayableAttributes heldAttr,
                                          out DisplaySlotId target, out float rotDeg, out bool allowed)
@@ -3321,17 +3490,18 @@ namespace UniversalDisplayLib
             target = cursor;
             rotDeg = PlacementRotation.HasPending(Api, null) ? PlacementRotation.For(Api, null) : ChosenRotationDeg(aimed.Encoded);
 
-            // Red rather than absent when it will not go: an item that does not stack, or a
-            // pile that has run out of headroom, is exactly what the ghost exists to tell you.
-            // Identical test to TryStack's, through the same StackBaseY, so the ghost cannot
-            // redden while the placement succeeds or the other way about.
+            // Red rather than absent when it will not go: an item that does not stack, or a pile that has run out of
+            // headroom, is exactly what the ghost exists to tell you. Identical test to TryStack's, through the same
+            // StackBaseY, so the ghost cannot redden while the placement succeeds or the other way about.
             allowed = heldAttr.Behavior == EnumDisplayableBehavior.Stacking
                       && (UnboundedStacking || StackBaseY(cursor, surface, heldAttr) < surface.Size.Height)
                       && StackTargetFits(cursor, surface, heldAttr, rotDeg);
             return true;
         }
 
-        /// <summary>Client: a stored item's box as drawn - its cached mesh through its slot matrix - or null if not built yet.</summary>
+        /// <summary>
+        /// Client: a stored item's box as drawn - its cached mesh through its slot matrix - or null if not built yet.
+        /// </summary>
         private Cuboidf DrawnItemBox(string slotId, ItemSlot slot, KeyValuePair<string, ItemSlot>[] slots)
         {
             MeshData mesh = GetCachedItemMesh(slot);
@@ -3342,12 +3512,16 @@ namespace UniversalDisplayLib
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MeshData, float[]> meshExtents = new();
 
-        /// <summary>Record a mesh's extent instead of measuring its vertices - a worn item drawn on an invisible seraph (ClothingExtent).</summary>
+        /// <summary>
+        /// Record a mesh's extent instead of measuring its vertices - a worn item drawn on an invisible seraph
+        /// (ClothingExtent).
+        /// </summary>
         internal static void SetMeshExtent(MeshData mesh, float[] extent) => meshExtents.AddOrUpdate(mesh, extent);
 
         /// <summary>
-        /// The box round a mesh placed by <paramref name="matrix"/> (column-major, as the tesselator takes it): the mesh's own
-        /// extent (measured once per mesh) with its eight corners put through the matrix. Null for an empty mesh.
+        /// The box round a mesh placed by <paramref name="matrix"/> (column-major, as the tesselator takes it): the
+        /// mesh's own extent (measured once per mesh) with its eight corners put through the matrix. Null for an empty
+        /// mesh.
         /// </summary>
         public static Cuboidf MeshBounds(MeshData mesh, float[] matrix)
         {
@@ -3379,7 +3553,9 @@ namespace UniversalDisplayLib
             return b;
         }
 
-        /// <summary>Client: the box round the placement ghost - the same mesh and matrix the ghost is drawn with.</summary>
+        /// <summary>
+        /// Client: the box round the placement ghost - the same mesh and matrix the ghost is drawn with.
+        /// </summary>
         public Cuboidf GhostBox(string slotId, ItemSlot heldSlot, DisplayableAttributes dattr, float rotDeg)
         {
             // "outline": "size": null, so the caller draws the written footprint
@@ -3388,24 +3564,21 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The mesh and transform the placement ghost should draw, or false if there is
-        /// nothing to draw. Thin wrapper on purpose: the ghost must go through the SAME
-        /// mesh builder and the SAME matrix as the real placement, or it will show the
-        /// player something they are not going to get.
+        /// The mesh and transform the placement ghost should draw, or false if there is nothing to draw. Thin wrapper
+        /// on purpose: the ghost must go through the SAME mesh builder and the SAME matrix as the real placement, or it
+        /// will show the player something they are not going to get.
         ///
-        /// <paramref name="rotDeg"/> is the player's PENDING angle rather than the stored
-        /// one — nothing is stored yet — which is the only reason BuildSlotMatrix takes an
-        /// override at all.
+        /// <paramref name="rotDeg"/> is the player's PENDING angle rather than the stored one — nothing is stored yet —
+        /// which is the only reason BuildSlotMatrix takes an override at all.
         /// </summary>
         public bool TryBuildGhost(string slotId, ItemSlot heldSlot, DisplayableAttributes dattr,
                                   float rotDeg, out MeshData mesh, out float[] matrix)
         {
             mesh = null;
 
-            // The PENDING nudge, for the same reason the angle is an override here: the
-            // target slot is empty, so there is nothing stored to read. Resolved inside
-            // rather than passed in, so the renderer cannot show a different number from the
-            // one the placement will use.
+            // The PENDING nudge, for the same reason the angle is an override here: the target slot is empty, so there
+            // is nothing stored to read. Resolved inside rather than passed in, so the renderer cannot show a different
+            // number from the one the placement will use.
             matrix = BuildSlotMatrix(slotId, heldSlot, out _, rotDeg, null,
                                      PlacementHeight.For(Api, (Api as ICoreClientAPI)?.World.Player));
             if (matrix == null) return false;
@@ -3424,7 +3597,8 @@ namespace UniversalDisplayLib
         private float[] BuildSlotMatrix(string slotId, ItemSlot slot, out DisplayableAttributes dattr,
                                         float? rotationOverrideDeg = null,
                                         KeyValuePair<string, ItemSlot>[] slots = null,
-                                        float? heightOverrideVoxels = null)
+                                        float? heightOverrideVoxels = null,
+                                        bool localOnly = false)
         {
             dattr = null;
 
@@ -3442,11 +3616,10 @@ namespace UniversalDisplayLib
 
             Vec3f offset = BlockBehaviorDisplaySurfaces.GetCentreOffset(dattr.Size);
 
-            // The pile below decides the height, not this item's own box — see StackBaseY —
-            // plus the player's own nudge, which is what SlotRestY adds.
-            // `slots` is threaded in from GenerateMeshes because that runs on the TESSELATION
-            // thread, where the live inventory must not be read; the ghost path passes none
-            // and takes its own snapshot.
+            // The pile below decides the height, not this item's own box — see StackBaseY — plus the player's own
+            // nudge, which is what SlotRestY adds. `slots` is threaded in from GenerateMeshes because that runs on the
+            // TESSELATION thread, where the live inventory must not be read; the ghost path passes none and takes its
+            // own snapshot.
             float stackY = SlotRestY(loc, surface, dattr, slots, heightOverrideVoxels);
 
             // ONE definition of the angle, shared with the footprint and the particles.
@@ -3458,20 +3631,21 @@ namespace UniversalDisplayLib
             // yet.
             float rotDeg = rotationOverrideDeg ?? ItemRotationDeg(slotId, dattr, surface);
 
-            // The levitating display's menu (LevitatingDisplay.cs): an extra turn, and two tilts round the item's middle. In the
-            // matrix, not only the moving copy, so a still item (far away, or the animation off) shows them too.
+            // The levitating display's menu (LevitatingDisplay.cs): an extra turn, and two tilts round the item's
+            // middle. In the matrix, not only the moving copy, so a still item (far away, or the animation off) shows
+            // them too.
             var (floatTilt, floatTiltForward, floatRot, floatOffX, floatOffZ) = FloatPose(loc, slots);
             rotDeg += floatRot;
-            float midY = dattr.Size.Height / 32f;
+            var (tilt, tiltedHalf, midY) = TiltPose(slot, surface, dattr);
 
             // No height jitter: two identical ingots are not different heights, and a stack at slightly different
             // heights shows gaps and z-fights. The item's size (the Resize key) goes round its own bottom centre, after
             // its turn: dattr.Size is already the sized one, so the centring above matches.
             float scale = ItemScale.For(slot);
-            return new Matrixf()
-                .Translate(0.5f, 0f, 0.5f)
-                .RotateYDeg(Block.Shape?.rotateY ?? 0f)
-                .RotateY(MeshAngleRad)
+            // localOnly: in the block's own unturned frame with no drawer pose - for the drawer's animated model, whose
+            // renderer adds the turn and whose animation moves it. Otherwise turned, and on a surface in a drawer,
+            // where the drawer rests.
+            return PlacedFrame(surface, localOnly)
                 .Translate(
                     (surfacePos.X + loc.X + offset.X) / 16f,
                     (surfacePos.Y + stackY) / 16f,
@@ -3479,9 +3653,11 @@ namespace UniversalDisplayLib
                 .Translate(-0.5f + dattr.Size.Width / 2f / 16f, 0f, -0.5f + dattr.Size.Length / 2f / 16f)
                 .RotateY(GameMath.DEG2RAD * rotDeg)
                 .Translate(floatOffX / 16f, 0f, floatOffZ / 16f)   // the levitating menu's move, in the item's own frame
-                .Translate(0f, midY, 0f)
+                .Translate(0f, tiltedHalf, 0f)
                 .RotateX(GameMath.DEG2RAD * floatTilt)
                 .RotateZ(GameMath.DEG2RAD * floatTiltForward)
+                .RotateX(GameMath.DEG2RAD * tilt.Forward)
+                .RotateZ(GameMath.DEG2RAD * tilt.Sideways)
                 .Translate(0f, -midY, 0f)
                 .Scale(scale, scale, scale)
                 .Translate(-0.5f, 0f, -0.5f)
@@ -3492,19 +3668,18 @@ namespace UniversalDisplayLib
         {
             if (SurfaceBehavior == null) return;
 
-            // Leaving meshesGenerated false means the next frame retries, so the first
-            // mesh anyone sees is already textured with the right wood and glass
+            // Leaving meshesGenerated false means the next frame retries, so the first mesh anyone sees is already
+            // textured with the right wood and glass
             if (!MaterialsReady) return;
 
-            // Built on the tesselation thread: a material texture not in the atlas yet is put
-            // there on the main thread, which then redraws this block - so wait for it rather
-            // than bake in a stand-in.
+            // Built on the tesselation thread: a material texture not in the atlas yet is put there on the main thread,
+            // which then redraws this block - so wait for it rather than bake in a stand-in.
             var materialsBlock = Block.GetBehavior<BlockBehaviorMaterials>();
             var materialsBe = GetBehavior<BEBehaviorMaterials>();
             if (materialsBlock != null && materialsBe != null && !materialsBlock.TexturesReady(capi, materialsBe.Types, Pos)) return;
 
-            // A throw here must not cost us the item transforms below, and must not
-            // latch meshesGenerated — leaving it false means the next frame retries.
+            // A throw here must not cost us the item transforms below, and must not latch meshesGenerated — leaving it
+            // false means the next frame retries.
             try
             {
                 blockMesh = BuildBlockMesh();
@@ -3517,10 +3692,9 @@ namespace UniversalDisplayLib
 
             TfMatrices.Clear();
 
-            // Snapshot: GenerateMeshes is called FROM OnTesselation, so this is the
-            // tesselation thread and the live collection can be mutated under it. It is
-            // handed to BuildSlotMatrix as well, which needs the items BELOW each one to
-            // work out how high it rests.
+            // Snapshot: GenerateMeshes is called FROM OnTesselation, so this is the tesselation thread and the live
+            // collection can be mutated under it. It is handed to BuildSlotMatrix as well, which needs the items BELOW
+            // each one to work out how high it rests.
             KeyValuePair<string, ItemSlot>[] slots = SlotsSnapshot();
 
             foreach (var kv in slots)
@@ -3537,13 +3711,11 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Static frame mesh, built with the block's materials (UDMaterials) so its wood /
-        /// glass textures apply. psurface marker elements are stripped, and the shape's own
-        /// IgnoreElements with them.
+        /// Static frame mesh, built with the block's materials (UDMaterials) so its wood / glass textures apply.
+        /// psurface marker elements are stripped, and the shape's own IgnoreElements with them.
         ///
-        /// Also strips <c>animatedElements</c>, which is what keeps a single-file
-        /// shape from rendering its moving parts twice — once here in the chunk
-        /// mesh and once through the animator.
+        /// Also strips <c>animatedElements</c>, which is what keeps a single-file shape from rendering its moving parts
+        /// twice — once here in the chunk mesh and once through the animator.
         /// </summary>
         private MeshData BuildBlockMesh()
         {
@@ -3602,9 +3774,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Keyed by display category as well as the item, because the transform comes
-        /// from the category. Without it, the same item shown under two categories
-        /// would share one cached mesh and whichever tesselated first would win.
+        /// Keyed by display category as well as the item, because the transform comes from the category. Without it,
+        /// the same item shown under two categories would share one cached mesh and whichever tesselated first would
+        /// win.
         /// </summary>
         private string GetItemMeshCacheKey(ItemSlot slot)
         {
@@ -3624,8 +3796,8 @@ namespace UniversalDisplayLib
 
         /// <summary>Display category of the surface a given slot id sits on.</summary>
         /// <summary>
-        /// Client, any thread: measure a stored item's display mesh (MeasuredItemSizes). A NEW size changes how high things
-        /// stack and what fits, so this window redraws once on the main thread with it.
+        /// Client, any thread: measure a stored item's display mesh (MeasuredItemSizes). A NEW size changes how high
+        /// things stack and what fits, so this window redraws once on the main thread with it.
         /// </summary>
         private void MeasuredNew(ItemSlot slot, string category, MeshData mesh)
         {
@@ -3645,9 +3817,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Takes a plain ItemSlot rather than ItemSlotDisplay: a slot that arrives
-        /// from anywhere other than our own allocator would otherwise be skipped
-        /// and render as nothing.
+        /// Takes a plain ItemSlot rather than ItemSlotDisplay: a slot that arrives from anywhere other than our own
+        /// allocator would otherwise be skipped and render as nothing.
         /// </summary>
         private MeshData GetOrCreateItemMesh(ItemSlot slot, DisplayableAttributes dattr)
         {
@@ -3702,8 +3873,8 @@ namespace UniversalDisplayLib
                 mesh = null;
             }
 
-            // Drawn from a display shape (a folded garment, from a patch or the game's own shelf entry): never on the seraph,
-            // so the correction below is not even tried (it also decides by the model itself - ClothingExtent).
+            // Drawn from a display shape (a folded garment, from a patch or the game's own shelf entry): never on the
+            // seraph, so the correction below is not even tried (it also decides by the model itself - ClothingExtent).
             bool fromDisplayShape = mesh != null;
 
             // CLONED, because this one is not ours. BlockShapeFromAttributes caches its meshes by type in `cMeshes` and
@@ -3933,9 +4104,8 @@ namespace UniversalDisplayLib
                 }
             }
 
-            // ALWAYS replaced, null included, for the reason above — the tree is
-            // authoritative, and only assigning when the attribute is present leaves a stale
-            // map behind once the last nudged item is taken off.
+            // ALWAYS replaced, null included, for the reason above — the tree is authoritative, and only assigning when
+            // the attribute is present leaves a stale map behind once the last nudged item is taken off.
             customHeightBySlot = null;
             if (tree.HasAttribute("itemheight"))
             {
@@ -3946,10 +4116,10 @@ namespace UniversalDisplayLib
                 }
             }
 
-            // ALWAYS replaced, null included, for the same reason as the two above — the tree
-            // is authoritative. Keyed by psurface index written as a string, since a tree
-            // attribute's keys are strings; an unparseable key is skipped rather than throwing,
-            // because a corrupt entry should cost one lock and not the whole block entity.
+            // ALWAYS replaced, null included, for the same reason as the two above — the tree is authoritative. Keyed
+            // by psurface index written as a string, since a tree attribute's keys are strings; an unparseable key is
+            // skipped rather than throwing, because a corrupt entry should cost one lock and not the whole block
+            // entity.
             lockedSlotBySurface = null;
             if (tree.HasAttribute("lockedslots"))
             {
@@ -3969,8 +4139,8 @@ namespace UniversalDisplayLib
             if (IsEmbedded) { QueueEmbeddedMeshes(); QueueEmbeddedEffects(); }
             if (!IsEmbedded && worldForResolving.Side == EnumAppSide.Client && Api != null)
             {
-                // Publish after the authoritative inventory has been read, then queue
-                // relight with the light-aware getter already ready for the worker.
+                // Publish after the authoritative inventory has been read, then queue relight with the light-aware
+                // getter already ready for the worker.
                 RefreshStoredLight();
                 bool reinitialised = EnsureAnimatorCurrent();
 
@@ -3993,7 +4163,8 @@ namespace UniversalDisplayLib
                         if (previousPanes[i] && !paneStates[i]) { PlaySnapSwoosh(i); break; }
                 // Halloween: the creak stops the moment its pane shuts
                 if (_creak != null && (_creakPane < 0 || _creakPane >= paneStates.Length || !paneStates[_creakPane])) StopHauntCreak();
-                // Halloween: a haunted open (creak) or slam has its own sounds - no ordinary open/close sound under them
+                // Halloween: a haunted open (creak) or slam has its own sounds - no ordinary open/close sound under
+                // them
                 if (panesChanged && hauntOpen < 0 && !_slamFast && !_rattle) PlayOpenCloseSound(previousPanes);
                 // for code mods (PaneChanged): every pane that moved, as each client sees it
                 if (panesChanged && previousPanes != null)
@@ -4070,10 +4241,9 @@ namespace UniversalDisplayLib
 
             container.ReloadRoom();
 
-            // container.GetPerishRate() only accounts for the room. The open/closed
-            // multiplier lives in our OnAcquireTransitionSpeed delegate, so it has to
-            // be applied here too or the tooltip never moves when a pane opens.
-            float perishRate = container.GetPerishRate() * OnAcquireTransitionSpeed(EnumTransitionType.Perish, null, 1f);
+            // container.GetPerishRate() is only the room at this spot; our hook adds the window's inside room and the
+            // doors.
+            float perishRate = StoredPerishRate();
             // a block with no surfaces can store nothing, so the line would only mislead
             if ((SurfaceBehavior?.Surfaces.Length ?? 0) > 0)
                 dsc.AppendLine(Lang.Get("Stored food perish speed: {0}x", Math.Round(perishRate, 2)));
@@ -4082,7 +4252,11 @@ namespace UniversalDisplayLib
             //
             // (Kept out of the interaction help, then and now: composed help tooltips are CACHED and not rebuilt — the
             // same reason the ctrl/shift label goes stale after a rebind — so a live value there would lie. This panel
-            // is rebuilt while aiming at any part of the window, including bare sill.)
+            // is rebuilt while aiming at any part of the window, including bare sill.) what the adjust key + wheel does
+            // now, when it is not the usual Turn (UniversalDisplayLibMod.AdjustMode)
+            if (Api?.Side == EnumAppSide.Client && UniversalDisplayLibMod.Mode != UniversalDisplayLibMod.AdjustMode.Turn)
+                dsc.AppendLine(Lang.Get("universaldisplaylib:adjust-info", UniversalDisplayLibMod.ModeName(UniversalDisplayLibMod.Mode)));
+
             if (UniversalDisplayLibConfig.Current?.PlacementGhost != true)
             {
                 int pendingRot = PlacementRotation.For(Api, forPlayer);
@@ -4110,12 +4284,11 @@ namespace UniversalDisplayLib
         /// <summary>
         /// The aimed item's name, plus its spoilage and temperature when it has them.
         ///
-        /// Spoilage is formatted by <c>BlockEntityShelf.PerishableInfoCompact</c> — vanilla's
-        /// own helper, public and static, and what a shelf uses for the same job. Reusing it
-        /// keeps the wording, rounding and "fresh / X days" thresholds identical to every
-        /// other container in the game rather than inventing a second dialect. It already
-        /// includes the item name, so the plain name is only appended when the item has no
-        /// transitionable properties at all.
+        /// Spoilage is formatted by <c>BlockEntityShelf.PerishableInfoCompact</c> — vanilla's own helper, public and
+        /// static, and what a shelf uses for the same job. Reusing it keeps the wording, rounding and "fresh / X days"
+        /// thresholds identical to every other container in the game rather than inventing a second dialect. It already
+        /// includes the item name, so the plain name is only appended when the item has no transitionable properties at
+        /// all.
         /// </summary>
         private void AppendStoredItemInfo(StringBuilder dsc, ItemSlot slot)
         {
@@ -4131,8 +4304,8 @@ namespace UniversalDisplayLib
                 // a clamped 0..1 "how good a spot is this for ripening", and PerishableInfoCompact uses it only in the
                 // Ripen branch, as (TransitionHours - TransitionedHours) / HoursPerDay / ripenRate.
                 //
-                // Our perish rate runs to ~4.8, which would report a "days left to ripen" several times too short.
-                float ripenRate = GameMath.Clamp((1f - container.GetPerishRate() - 0.5f) * 3f, 0f, 1f);
+                // Our perish rate can run above 1, which would report a "days left to ripen" too short.
+                float ripenRate = GameMath.Clamp((1f - StoredPerishRate() - 0.5f) * 3f, 0f, 1f);
                 dsc.Append(BlockEntityShelf.PerishableInfoCompact(Api, slot, ripenRate));
             }
             else
@@ -4143,8 +4316,8 @@ namespace UniversalDisplayLib
                     ?? stack.GetName());
             }
 
-            // Only when the stack actually carries a temperature — otherwise every stored
-            // item would report the ambient value, which is noise on a jar or a candle.
+            // Only when the stack actually carries a temperature — otherwise every stored item would report the ambient
+            // value, which is noise on a jar or a candle.
             if (stack.Attributes?.GetTreeAttribute("temperature") != null)
             {
                 float temp = stack.Collectible.GetTemperature(Api.World, stack);
@@ -4164,6 +4337,25 @@ namespace UniversalDisplayLib
         /// <summary>The id of the window's measured body box - a click on it works every pane (ToggleWindow).</summary>
         public const string WindowBoxId = "window";
 
+        /// <summary>
+        /// The id of box <paramref name="n"/> of pane <paramref name="pane"/>: "pane2" for its first (the only one, for
+        /// most panes), "pane2-1", "pane2-2" ... for more (a drawer's front and handle, each outlined). Every box its
+        /// own id: the outline is found by id, and two boxes sharing one always outlined the first.
+        /// </summary>
+        public static string PaneBoxId(int pane, int n) => n == 0 ? "pane" + pane : "pane" + pane + "-" + n;
+
+        /// <summary>
+        /// The pane a "pane..." box id belongs to ("pane2" or "pane2-1": 2). False (and 0) when it cannot be read.
+        /// </summary>
+        public static bool PaneOfBoxId(string boxId, out int pane)
+        {
+            pane = 0;
+            if (boxId == null || !boxId.StartsWith("pane", StringComparison.Ordinal)) return false;
+            string rest = boxId.Substring(4);
+            int dash = rest.IndexOf('-');
+            return int.TryParse(dash >= 0 ? rest.Substring(0, dash) : rest, out pane);
+        }
+
         /// <summary>Id prefix of a fixed part's box ("part0", "part1"...) - aimable and solid, opens nothing.</summary>
         public const string PartBoxPrefix = "part";
 
@@ -4182,7 +4374,9 @@ namespace UniversalDisplayLib
             return id != null && id.StartsWith(HiddenPartBoxPrefix, StringComparison.Ordinal);
         }
 
-        /// <summary>Everything the boxes are, made in one go and swapped in whole (read from the render and physics threads).</summary>
+        /// <summary>
+        /// Everything the boxes are, made in one go and swapped in whole (read from the render and physics threads).
+        /// </summary>
         sealed class AutoLayout
         {
             public static readonly AutoLayout Empty = new();
@@ -4199,10 +4393,11 @@ namespace UniversalDisplayLib
             if (Api == null || Block == null) return;
             Block measured = MeasuredBlock();
             var boxes = new List<(Cuboidf box, string id)>();
+            var paneSolid = new List<Cuboidf>();   // a pane's pieces outside its outlineParts
 
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
             bool[] open = paneStates ?? Array.Empty<bool>();
-            Reach.PaneBoxes panes = Reach.PaneBoxes.For(Api, measured?.Shape, Enumerable.Range(0, groups.Length).Select(OpenAnimFor).ToArray());
+            Reach.PaneBoxes panes = Reach.PaneBoxes.For(Api, measured?.Shape, Enumerable.Range(0, groups.Length).Select(OpenAnimFor).ToArray(), open);
 
             if (panes == null)
             {
@@ -4214,11 +4409,35 @@ namespace UniversalDisplayLib
             {
                 // every fixed part its own box (outlined, solid, wrench and break - a click opens nothing)
                 for (int n = 0; n < panes.Fixed.Length; n++) boxes.Add((panes.Fixed[n], PartBoxPrefix + n));
-                // every leaf one box, shut or where its open animation leaves it (a click works that leaf);
-                // a pane marked boxStaysShut keeps its shut box while open
+                // every leaf one box, shut or where its open animation leaves it (a click works that leaf); a pane
+                // marked boxStaysShut keeps its shut box while open
                 for (int i = 0; i < groups.Length; i++)
                 {
                     bool isOpen = i < open.Length && open[i] && !groups[i].BoxStaysShut;
+                    // needsOpen and that pane shut (a lid on a drawer pushed in): every piece solid, no outline, no
+                    // click
+                    if (!PaneUsable(i))
+                    {
+                        var all = isOpen ? panes.OpenNamed : panes.ShutNamed;
+                        if (i < all.Length && all[i].Length > 0) foreach (var (_, piece) in all[i]) paneSolid.Add(piece);
+                        else if ((isOpen ? panes.Open[i] : panes.Shut[i]) is { } whole) paneSolid.Add(whole);
+                        continue;
+                    }
+                    // outlineParts: only the named pieces are outlined and clicked (a drawer's front); the rest stay
+                    // solid with no outline (MovingSurfaces.cs)
+                    if (OutlinedPieces(i, isOpen, panes, groups[i], out List<Cuboidf> outlined, out List<Cuboidf> unoutlined))
+                    {
+                        for (int n = 0; n < outlined.Count; n++) boxes.Add((outlined[n], PaneBoxId(i, n)));
+                        foreach (Cuboidf part in unoutlined) paneSolid.Add(part);
+                        continue;
+                    }
+                    // an open drawer carrying a surface: a box per part (front, sides, floor), so the pads inside it
+                    // can be aimed at - one box round the whole drawer would catch every click (MovingSurfaces.cs)
+                    if (isOpen && PaneCarriesSurface(i) && i < panes.OpenParts.Length && panes.OpenParts[i].Length > 0)
+                    {
+                        for (int n = 0; n < panes.OpenParts[i].Length; n++) boxes.Add((panes.OpenParts[i][n], PaneBoxId(i, n)));
+                        continue;
+                    }
                     Cuboidf leaf = isOpen ? panes.Open[i] ?? panes.Shut[i] : panes.Shut[i];
                     if (leaf != null) boxes.Add((leaf, "pane" + i));
                 }
@@ -4238,10 +4457,10 @@ namespace UniversalDisplayLib
                     col.Add(piece);
                 }
             }
-            // Parts outside leaves and Static groups also stop aiming through the model.
-            // Their selection boxes are deliberately unoutlined and consume clicks without an action.
+            // Parts outside leaves and Static groups also stop aiming through the model. Their selection boxes are
+            // deliberately unoutlined and consume clicks without an action.
             int solidIndex = 0;
-            foreach (Cuboidf box in panes?.Solid ?? Array.Empty<Cuboidf>())
+            foreach (Cuboidf box in (panes?.Solid ?? Array.Empty<Cuboidf>()).Concat(paneSolid))
             {
                 Cuboidf turned = Turned(box);
                 string id = HiddenPartBoxPrefix + solidIndex++;
@@ -4283,15 +4502,16 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Every block a window of <paramref name="block"/>, turned by <paramref name="angle"/>, reaches when SHUT (offsets from
-        /// its own; its own included) - what placing it needs free (the height detection: a tall window needs the space above).
+        /// Every block a window of <paramref name="block"/>, turned by <paramref name="angle"/>, reaches when SHUT
+        /// (offsets from its own; its own included) - what placing it needs free (the height detection: a tall window
+        /// needs the space above).
         /// </summary>
         public static HashSet<(int x, int y, int z)> ShutCells(ICoreAPI api, Block block, float angle)
             => ShutCells(api, block, angle, true);
 
         /// <summary>
-        /// <paramref name="withSolidOnly"/> false leaves out the parts in no leaf and no Static group (collision only - the
-        /// sliding shutters' rails running along the wall): the spaces only those reach are not the window's body.
+        /// <paramref name="withSolidOnly"/> false leaves out the parts in no leaf and no Static group (collision only -
+        /// the sliding shutters' rails running along the wall): the spaces only those reach are not the window's body.
         /// </summary>
         static HashSet<(int x, int y, int z)> ShutCells(ICoreAPI api, Block block, float angle, bool withSolidOnly)
         {
@@ -4324,7 +4544,10 @@ namespace UniversalDisplayLib
         }
         private (int blockId, float angle, HashSet<(int x, int y, int z)> cells) ownCells;
 
-        /// <summary>The window's own spaces other than its block (a tall window's upper blocks) - they hold a filler even when empty.</summary>
+        /// <summary>
+        /// The window's own spaces other than its block (a tall window's upper blocks) - they hold a filler even when
+        /// empty.
+        /// </summary>
         IEnumerable<(int, int, int)> OwnSpaces()
         {
             if (Api == null || Block == null) return Array.Empty<(int, int, int)>();
@@ -4362,7 +4585,9 @@ namespace UniversalDisplayLib
             }, 50);
         }
 
-        /// <summary>Every other block this window's boxes reach right now (outline or solid) - where its fillers go.</summary>
+        /// <summary>
+        /// Every other block this window's boxes reach right now (outline or solid) - where its fillers go.
+        /// </summary>
         public IEnumerable<BlockPos> CoveredCells()
         {
             AutoLayout layout = autoLayout;
@@ -4372,7 +4597,10 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>Measure again (turned, a pane opened or shut, another block after a swap) and, on the server, move the fillers to match.</summary>
+        /// <summary>
+        /// Measure again (turned, a pane opened or shut, another block after a swap) and, on the server, move the
+        /// fillers to match.
+        /// </summary>
         public void AutoBoxesAngleChanged()
         {
             AutoBoxesMeasureTurned();
@@ -4405,7 +4633,9 @@ namespace UniversalDisplayLib
         // click on to the window with that id. Fillers go only into empty spaces: a real block above is never replaced.
         // Outline only, never solid.
 
-        /// <summary>Placed items' boxes in the other spaces they reach (offset -> whole boxes, ids kept). Swapped in whole.</summary>
+        /// <summary>
+        /// Placed items' boxes in the other spaces they reach (offset -> whole boxes, ids kept). Swapped in whole.
+        /// </summary>
         volatile Dictionary<(int, int, int), Cuboidf[]> _itemCells = new();
         volatile Dictionary<(int, int, int), Cuboidf[]> _itemCollisionCells = new();
         /// <summary>The spaces the fillers were last synced for (server).</summary>
@@ -4413,13 +4643,20 @@ namespace UniversalDisplayLib
         [ThreadStatic] static int regenDepth;
         bool _fillerCheckQueued;
 
-        /// <summary>Server: every loaded window - told when an item's measured size arrives (its boxes may now reach further).</summary>
+        /// <summary>
+        /// Server: every loaded window - told when an item's measured size arrives (its boxes may now reach further).
+        /// </summary>
         static readonly ConcurrentDictionary<BEUniversalDisplay, byte> LiveServerInstances = new();
 
-        /// <summary>Server: every display block entity in loaded chunks (Universal Ground Storage's /ugs revert walks its piles).</summary>
+        /// <summary>
+        /// Server: every display block entity in loaded chunks (Universal Ground Storage's /ugs revert walks its
+        /// piles).
+        /// </summary>
         public static IEnumerable<BEUniversalDisplay> LoadedOnServer => LiveServerInstances.Keys;
 
-        /// <summary>Server start: a static outlives a world, so the last world's windows must not be walked in this one.</summary>
+        /// <summary>
+        /// Server start: a static outlives a world, so the last world's windows must not be walked in this one.
+        /// </summary>
         public static void ForgetServerInstances()
         {
             LiveServerInstances.Clear();
@@ -4432,17 +4669,19 @@ namespace UniversalDisplayLib
             // rebuild is not safe: then the last ones. REBUILT ONLY ON THE MAIN THREAD, ONCE THE INVENTORY IS SET UP .
             // Aiming happens on the main thread, so the boxes are current there.
             if (regenDepth == 0 && CanRebuildBoxesHere()) GetSelectionBoxes();
-            // Hosts cache these boxes, including their order for server interaction.
-            // Do not bake the current player's temporary placement preview into that
-            // cache: adding an item on a host shelf could otherwise hide this stand's
-            // entire stack until a later rebuild. Shared-space targets stay exposed.
+            // Hosts cache these boxes, including their order for server interaction. Do not bake the current player's
+            // temporary placement preview into that cache: adding an item on a host shelf could otherwise hide this
+            // stand's entire stack until a later rebuild. Shared-space targets stay exposed.
             return _itemCells.TryGetValue(key, out var boxes) ? boxes : [];
         }
 
         static Cuboidf Ordered(Cuboidf b) =>
             new Cuboidf(Math.Min(b.X1, b.X2), Math.Min(b.Y1, b.Y2), Math.Min(b.Z1, b.Z2), Math.Max(b.X1, b.X2), Math.Max(b.Y1, b.Y2), Math.Max(b.Z1, b.Z2));
 
-        /// <summary>Whether this thread may rebuild the boxes: the inventory is initialised, and on the client it is the main thread.</summary>
+        /// <summary>
+        /// Whether this thread may rebuild the boxes: the inventory is initialised, and on the client it is the main
+        /// thread.
+        /// </summary>
         bool CanRebuildBoxesHere() =>
             Api != null && inv?.Api != null
             && (capi == null || Environment.CurrentManagedThreadId == RuntimeEnv.MainThreadId);
@@ -4457,12 +4696,26 @@ namespace UniversalDisplayLib
         /// </summary>
         volatile Dictionary<(int, int, int), Cuboidf[]> _padCells = new();
 
-        void SetPadCells(List<CuboidfWithId> pads)
+        void SetPadCells(List<CuboidfWithId> pads) => SetPadCellsWith(pads, null);
+
+        void SetPadCellsWith(List<CuboidfWithId> pads, List<CuboidfWithId> drawerPads)
         {
             var cells = new Dictionary<(int, int, int), List<Cuboidf>>();
+            // an open drawer's pads go to EVERY space the block reaches: the helper block in front of the drawer holds
+            // the drawer's whole floor box, and the game tests that space first when you look from the front - without
+            // the pads there, the floor won and the half of the drawer nearest the stand said "Push in"
+            // (MovingSurfaces.cs)
+            var reach = DrawerCells();
+            foreach (CuboidfWithId pad in drawerPads ?? new List<CuboidfWithId>())
+                foreach (var cell in AutoBoxes.Cut(Ordered(pad)).Keys.Concat(reach).Distinct())
+                {
+                    if (cell == (0, 0, 0)) continue;
+                    if (!cells.TryGetValue(cell, out var list)) cells[cell] = list = new List<Cuboidf>();
+                    list.Add(new CuboidfWithId(AutoBoxes.Whole(Ordered(pad), cell)) { Id = pad.Id });
+                }
             foreach (CuboidfWithId pad in pads)
-                // a shelf right on the join (pad top = the space's floor) belongs to the space above too: cut with its top
-                // nudged up so that space gets it
+                // a shelf right on the join (pad top = the space's floor) belongs to the space above too: cut with its
+                // top nudged up so that space gets it
                 foreach (var cell in AutoBoxes.Cut(new Cuboidf(Ordered(pad).X1, Ordered(pad).Y1, Ordered(pad).Z1, Ordered(pad).X2, Ordered(pad).Y2 + 0.01f, Ordered(pad).Z2)).Keys)
                 {
                     if (cell == (0, 0, 0)) continue;
@@ -4477,14 +4730,28 @@ namespace UniversalDisplayLib
             if (changed && Api?.Side == EnumAppSide.Server) ScheduleItemFillerCheck();
         }
 
-        void SetItemCells(List<(Cuboidf footprint, Cuboidf outline)> items)
+        void SetItemCells(List<(Cuboidf footprint, Cuboidf outline)> items) => SetItemCellsWith(items, null);
+
+        void SetItemCellsWith(List<(Cuboidf footprint, Cuboidf outline)> items, HashSet<string> drawerItems)
         {
             var cells = new Dictionary<(int, int, int), List<Cuboidf>>();
             var collisions = new Dictionary<(int, int, int), List<Cuboidf>>();
+            var reach = drawerItems is { Count: > 0 } ? DrawerCells() : null;
             foreach (var (footprint, outline) in items)
             {
                 string id = (outline as CuboidfWithId)?.Id ?? (footprint as CuboidfWithId)?.Id;
                 Cuboidf shown = Ordered(outline);
+                // an item in an open drawer: also outlined in every space the block reaches, as its pads (SetPadCells)
+                if (reach != null && id != null && drawerItems.Contains(id))
+                {
+                    var cut = AutoBoxes.Cut(Ordered(footprint)).Keys.ToHashSet();
+                    foreach (var cell in reach)
+                    {
+                        if (cell == (0, 0, 0) || cut.Contains(cell)) continue;
+                        if (!cells.TryGetValue(cell, out var extra)) cells[cell] = extra = new List<Cuboidf>();
+                        extra.Add(new CuboidfWithId(AutoBoxes.Whole(shown, cell)) { Id = id });
+                    }
+                }
                 foreach (var (cell, piece) in AutoBoxes.Cut(Ordered(footprint)))
                 {
                     if (!collisions.TryGetValue(cell, out var physical)) collisions[cell] = physical = new List<Cuboidf>();
@@ -4508,10 +4775,9 @@ namespace UniversalDisplayLib
             _itemCells = after;
             PublishStorageReach(before.Keys, after.Keys);
             bool cellsChanged = !before.Keys.ToHashSet().SetEquals(after.Keys);
-            // Hosts cache copies of these boxes. A stack can grow, shrink or move while
-            // remaining in the same cell, so compare the boxes as well as cell membership.
-            // Unchanged boxes must not invalidate hosts: neighbouring displays rebuild
-            // each other's guest lists and would otherwise keep invalidating one another.
+            // Hosts cache copies of these boxes. A stack can grow, shrink or move while remaining in the same cell, so
+            // compare the boxes as well as cell membership. Unchanged boxes must not invalidate hosts: neighbouring
+            // displays rebuild each other's guest lists and would otherwise keep invalidating one another.
             IBlockAccessor ba = Api?.World?.BlockAccessor;
             if (ba != null && Pos != null)
                 foreach (var (x, y, z) in before.Keys.Union(after.Keys).Union(physicalBefore.Keys).Union(physicalAfter.Keys))
@@ -4557,7 +4823,10 @@ namespace UniversalDisplayLib
             MatchFillerLight();
         }
 
-        /// <summary>Server, debounced: after a change (anything that marks the window dirty), re-sync the fillers if the items now reach other spaces.</summary>
+        /// <summary>
+        /// Server, debounced: after a change (anything that marks the window dirty), re-sync the fillers if the items
+        /// now reach other spaces.
+        /// </summary>
         void ScheduleItemFillerCheck()
         {
             if (Api?.Side != EnumAppSide.Server || _fillerCheckQueued || _removed) return;
@@ -4586,7 +4855,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>Server: a measured item size arrived - windows holding items may now reach other spaces.</summary>
-        /// <remarks>Many sizes can arrive together, so they share one sweep of the displays rather than one each.</remarks>
+        /// <remarks>Many sizes can arrive together, so they share one sweep of the displays rather than one
+        /// each.</remarks>
         public static void ItemSizesChanged()
         {
             var api = LiveServerInstances.Keys.FirstOrDefault()?.Api;
@@ -4632,7 +4902,10 @@ namespace UniversalDisplayLib
         // loaded, removed). A tall window's upper blocks are not this: there the space holds the other window's filler,
         // which is SHARED.
 
-        /// <summary>Id prefix of a guest's box in its host's list: "guest:dx,dy,dz:id" - offset to the window, and the box's own id there.</summary>
+        /// <summary>
+        /// Id prefix of a guest's box in its host's list: "guest:dx,dy,dz:id" - offset to the window, and the box's own
+        /// id there.
+        /// </summary>
         public const string GuestBoxPrefix = "guest:";
 
         volatile BEUniversalDisplay[] guests;
@@ -4674,7 +4947,9 @@ namespace UniversalDisplayLib
             InvalidateBoxes();
         }
 
-        /// <summary>Tell every Universal Display block this window reaches (before and after a change) to look again.</summary>
+        /// <summary>
+        /// Tell every Universal Display block this window reaches (before and after a change) to look again.
+        /// </summary>
         void TellHosts(params AutoLayout[] layouts)
         {
             IBlockAccessor ba = Api?.World?.BlockAccessor;
@@ -4694,8 +4969,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// A selection aimed at a guest's box in this block, as the guest's own block would have seen it: its position, the
-        /// hit point re-measured from there, the box's own id. <paramref name="boxId"/>: the aimed box's id, if the
+        /// A selection aimed at a guest's box in this block, as the guest's own block would have seen it: its position,
+        /// the hit point re-measured from there, the box's own id. <paramref name="boxId"/>: the aimed box's id, if the
         /// selection does not carry it.
         /// </summary>
         public static bool GuestSelection(BlockSelection sel, string boxId, out BlockSelection forwarded)
@@ -4719,15 +4994,16 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The player's selection as the window that owns the aimed box sees it - through a filler (an item reaching above
-        /// its window, a tall window's upper block) and through a guest box on another UD block. Unchanged otherwise.
-        /// For everything that reads the selection itself: the mouse wheel, the placing ghost, the editors.
+        /// The player's selection as the window that owns the aimed box sees it - through a filler (an item reaching
+        /// above its window, a tall window's upper block) and through a guest box on another UD block. Unchanged
+        /// otherwise. For everything that reads the selection itself: the mouse wheel, the placing ghost, the editors.
         /// </summary>
         public static BlockSelection WindowSelection(IBlockAccessor ba, BlockSelection sel)
         {
             sel = BlockAutoBoxesFiller.ToOwner(ba, sel);
-            // A selection from a block that is not ours carries only an index: read the id from that block's boxes, so a
-            // guest box another mod put on a foreign block (Universal Ground Storage on a chiselled block) forwards too.
+            // A selection from a block that is not ours carries only an index: read the id from that block's boxes, so
+            // a guest box another mod put on a foreign block (Universal Ground Storage on a chiselled block) forwards
+            // too.
             string id = sel?.SelectionBoxId;
             if (id == null && sel?.Position != null && sel.SelectionBoxIndex >= 0)
             {
@@ -4749,7 +5025,9 @@ namespace UniversalDisplayLib
             return GuestSelection(sel, id, out BlockSelection forwarded) ? forwarded : sel;
         }
 
-        /// <summary>The id of the box a selection of this block aims at - from the selection, or by its index here.</summary>
+        /// <summary>
+        /// The id of the box a selection of this block aims at - from the selection, or by its index here.
+        /// </summary>
         public string AimedBoxId(BlockSelection sel)
         {
             if (sel == null) return null;
@@ -4758,7 +5036,9 @@ namespace UniversalDisplayLib
             return sel.SelectionBoxIndex >= 0 && sel.SelectionBoxIndex < boxes.Length ? (boxes[sel.SelectionBoxIndex] as CuboidfWithId)?.Id : null;
         }
 
-        /// <summary>Server, this block going: the windows open into it get fillers there now (next tick, once it is gone).</summary>
+        /// <summary>
+        /// Server, this block going: the windows open into it get fillers there now (next tick, once it is gone).
+        /// </summary>
         void FreeGuests()
         {
             if (Api?.Side != EnumAppSide.Server) return;
@@ -4773,20 +5053,25 @@ namespace UniversalDisplayLib
         // A pane whose full swing has no room opens to its fallback instead (the External Shutter: 90 degrees instead
         // of 180 when something - a wall, another shutter, another shutter's folded leaf - is beside it).
 
-        /// <summary>Per pane: opened to its fallback. Saved and synced as "paneFallback"; kept after closing so the matching close animation plays.</summary>
+        /// <summary>
+        /// Per pane: opened to its fallback. Saved and synced as "paneFallback"; kept after closing so the matching
+        /// close animation plays.
+        /// </summary>
         bool[] paneFallback = Array.Empty<bool>();
 
         bool UsesFallback(int pane) => pane < paneFallback.Length && paneFallback[pane]
             && Block?.GetBehavior<Reach.BlockBehaviorUDAutoBoxes>()?.FallbackFor(pane) != null;
 
-        /// <summary>Where this window's OPEN panes really are in <paramref name="cell"/> (that block's own frame), part by part.</summary>
+        /// <summary>
+        /// Where this window's OPEN panes really are in <paramref name="cell"/> (that block's own frame), part by part.
+        /// </summary>
         IEnumerable<Cuboidf> OpenPartsIn(BlockPos cell)
         {
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
             bool[] open = paneStates ?? Array.Empty<bool>();
             if (Api == null || !open.Contains(true)) yield break;
             string[] anims = Enumerable.Range(0, groups.Length).Select(OpenAnimFor).ToArray();
-            Reach.PaneBoxes measured = Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims);
+            Reach.PaneBoxes measured = Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims, open);
             if (measured == null) yield break;
             var offset = (cell.X - Pos.X, cell.Y - Pos.Y, cell.Z - Pos.Z);
             for (int i = 0; i < open.Length && i < measured.OpenParts.Length; i++)
@@ -4830,22 +5115,32 @@ namespace UniversalDisplayLib
         /// <summary>Synced: the pane shutting now was haunted - its close plays fast.</summary>
         bool _slamFast;
         const float SlamSpeedFactor = 5f;
-        /// <summary>A haunted pane opens at this fraction of its normal speed - slow, with the creak all the way.</summary>
+        /// <summary>
+        /// A haunted pane opens at this fraction of its normal speed - slow, with the creak all the way.
+        /// </summary>
         const float HauntOpenSpeedFactor = 0.35f;
         // ── Halloween, floating items ──
-        /// <summary>Server: the items floating now, slot ids joined by '|' (synced with a sequence number and the length), null when none.</summary>
+        /// <summary>
+        /// Server: the items floating now, slot ids joined by '|' (synced with a sequence number and the length), null
+        /// when none.
+        /// </summary>
         string _floatSlotServer;
         /// <summary>Several items float one after another, this far apart - lifting and landing.</summary>
         const int FloatStaggerMs = 250;
         int _floatSeq, _floatMsServer;
-        /// <summary>Client: the last float sequence seen, and the slot left out of the block mesh while it floats.</summary>
+        /// <summary>
+        /// Client: the last float sequence seen, and the slot left out of the block mesh while it floats.
+        /// </summary>
         int _floatSeqSeen;
-        /// <summary>Client: the slots left out of the block mesh while they float (read on the tesselation thread).</summary>
+        /// <summary>
+        /// Client: the slots left out of the block mesh while they float (read on the tesselation thread).
+        /// </summary>
         readonly ConcurrentDictionary<string, byte> _floatingSlots = new();
 
         /// <summary>
-        /// Server: float one item that has nothing stacked on it and nothing under it, for <paramref name="floatMs"/>, then
-        /// land it with a thud. The clients draw the rise, the bobbing and the drop (FloatingItemRenderer). False if none.
+        /// Server: float one item that has nothing stacked on it and nothing under it, for <paramref name="floatMs"/>,
+        /// then land it with a thud. The clients draw the rise, the bobbing and the drop (FloatingItemRenderer). False
+        /// if none.
         /// </summary>
         public bool HauntFloat(Random rnd, int floatMs, bool several = false)
         {
@@ -4879,7 +5174,9 @@ namespace UniversalDisplayLib
             return true;
         }
 
-        /// <summary>Client: lift the item out of the block mesh and float it on its own for <paramref name="ms"/>.</summary>
+        /// <summary>
+        /// Client: lift the item out of the block mesh and float it on its own for <paramref name="ms"/>.
+        /// </summary>
         void StartFloat(string slotId, int ms, int seq)
         {
             if (capi == null || _removed || _floatingSlots.ContainsKey(slotId) || inv?.Api == null) return;
@@ -4892,9 +5189,9 @@ namespace UniversalDisplayLib
             MeshData mesh = GetCachedItemMesh(slot) ?? (dattr == null ? null : GetOrCreateItemMesh(slot, dattr));
             float[] matrix = BuildSlotMatrix(slotId, slot, out _);
             if (mesh == null || matrix == null) return;
-            // its own height, 3 to 9 voxels - worked out from the block, the slot and this float's number, so every player
-            // sees the same one without it being sent
-            // (FNV-1a by hand: .NET's HashCode is seeded differently in every game process, so players would disagree)
+            // its own height, 3 to 9 voxels - worked out from the block, the slot and this float's number, so every
+            // player sees the same one without it being sent (FNV-1a by hand: .NET's HashCode is seeded differently in
+            // every game process, so players would disagree)
             uint fnv = 2166136261;
             foreach (char c in Pos.X + "," + Pos.Y + "," + Pos.Z + "|" + slotId + "|" + seq) { fnv ^= c; fnv *= 16777619; }
             int h = (int)(fnv % 61u);
@@ -4918,12 +5215,18 @@ namespace UniversalDisplayLib
 
         internal bool IsGone => _removed;
 
-        /// <summary>Synced: the pane being haunted open (-1 none) - each client plays the creak and stops it once open.</summary>
+        /// <summary>
+        /// Synced: the pane being haunted open (-1 none) - each client plays the creak and stops it once open.
+        /// </summary>
         int _hauntOpenPane = -1;
-        /// <summary>Client: the last hauntOpen seen, so a later sync of the same opening does not creak again.</summary>
+        /// <summary>
+        /// Client: the last hauntOpen seen, so a later sync of the same opening does not creak again.
+        /// </summary>
         int _hauntOpenSeen = -1;
 
-        /// <summary>Server: the loaded windows within <paramref name="range"/> blocks of <paramref name="pos"/>.</summary>
+        /// <summary>
+        /// Server: the loaded windows within <paramref name="range"/> blocks of <paramref name="pos"/>.
+        /// </summary>
         public static List<BEUniversalDisplay> ServerWindowsNear(BlockPos pos, int range)
         {
             var list = new List<BEUniversalDisplay>();
@@ -4944,8 +5247,9 @@ namespace UniversalDisplayLib
         bool _rattle;
 
         /// <summary>
-        /// Server: flap one shut pane open and shut <paramref name="flaps"/> times, fast, a knock each time it shuts and the
-        /// full slam on the last. The same room rules as a click; it stops (left open) if something opens in front of it.
+        /// Server: flap one shut pane open and shut <paramref name="flaps"/> times, fast, a knock each time it shuts
+        /// and the full slam on the last. The same room rules as a click; it stops (left open) if something opens in
+        /// front of it.
         /// </summary>
         public bool HauntRattle(Random rnd, int flaps)
         {
@@ -5013,7 +5317,8 @@ namespace UniversalDisplayLib
             _haunted = true;
             _hauntOpenPane = pane;   // the creak is played by each client, cut off when the pane is open (PlayHauntCreak)
             SetHauntedPane(pane, true);
-            // it creeps open first (HauntOpenSpeedFactor), THEN hangs for openMs - so it is always fully open before it slams
+            // it creeps open first (HauntOpenSpeedFactor), THEN hangs for openMs - so it is always fully open before it
+            // slams
             int creepMs = (int)(AnimSeconds(OpenAnimFor(pane), HauntOpenSpeedFactor) * 1000f);
             RegisterDelayedCallback(_ => HauntSlam(pane, 0), creepMs + openMs);
             return true;
@@ -5027,7 +5332,10 @@ namespace UniversalDisplayLib
         // again for the front edge
         public const string SlamSound = "game:sounds/block/barrelclose";
         public const float SlamBodyPitch = 1.1f;
-        /// <summary>The chosen snap (a property, not a field: a field set from SnapCandidates above its declaration would run first and crash).</summary>
+        /// <summary>
+        /// The chosen snap (a property, not a field: a field set from SnapCandidates above its declaration would run
+        /// first and crash).
+        /// </summary>
         public static (string sound, float pitch) SlamSnap => ("game:sounds/block/barrelclose", 1.3f);   // was snap 3 under the thud
         public static readonly (string sound, float pitch)[] SnapCandidates =
         {
@@ -5068,8 +5376,8 @@ namespace UniversalDisplayLib
                 else { _haunted = false; _hauntOpenPane = -1; }
                 return;
             }
-            // synced with this shut so every client plays the close fast; cleared a moment later, unsent - the next sync
-            // carries it off, and a player's own close is never fast
+            // synced with this shut so every client plays the close fast; cleared a moment later, unsent - the next
+            // sync carries it off, and a player's own close is never fast
             _slamFast = true;
             _hauntOpenPane = -1;
             SetHauntedPane(pane, false);
@@ -5087,7 +5395,9 @@ namespace UniversalDisplayLib
             if (Block?.Variant["state"] == "open" && !IsAnySealingPaneOpen) SyncStateVariant();
         }
 
-        /// <summary>Client: every pane that just moved is one that does not seal a room (a shutter, a display door).</summary>
+        /// <summary>
+        /// Client: every pane that just moved is one that does not seal a room (a shutter, a display door).
+        /// </summary>
         bool ChangedPanesAreSolid(bool[] before)
         {
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups;
@@ -5103,7 +5413,9 @@ namespace UniversalDisplayLib
             return any;
         }
 
-        /// <summary>Client: the creak of the pane haunted open now, and which pane - cut off when that pane shuts.</summary>
+        /// <summary>
+        /// Client: the creak of the pane haunted open now, and which pane - cut off when that pane shuts.
+        /// </summary>
         ILoadedSound _creak;
         int _creakPane = -1;
         const float SqueakLeadInSeconds = 0.2f;
@@ -5134,7 +5446,8 @@ namespace UniversalDisplayLib
             try { sound.PlaybackPosition = SqueakLeadInSeconds; } catch { /* not every sound can seek - it just plays from the start */ }
             _creak = sound;
             _creakPane = pane;
-            // cut it off a moment after the pane is open - worked out next frame, once this update (the fallback flag) is read
+            // cut it off a moment after the pane is open - worked out next frame, once this update (the fallback flag)
+            // is read
             capi.Event.RegisterCallback(_ =>
             {
                 float speed = (UniversalDisplayLibConfig.Current?.AnimationSpeedValue ?? 1f) * HauntOpenSpeedFactor;   // it creeps open
@@ -5182,7 +5495,10 @@ namespace UniversalDisplayLib
             if (sound != null && !sound.IsDisposed) { sound.FadeOutAndStop(0.08f); capi?.Event.RegisterCallback(_ => { if (!sound.IsDisposed) sound.Dispose(); }, 200); }
         }
 
-        /// <summary>How long an animation of this block's shape runs at <paramref name="speed"/> (the game plays them at 30 frames a second).</summary>
+        /// <summary>
+        /// How long an animation of this block's shape runs at <paramref name="speed"/> (the game plays them at 30
+        /// frames a second).
+        /// </summary>
         float AnimSeconds(string code, float speed)
         {
             if (string.IsNullOrEmpty(code) || speed <= 0 || Api == null) return 0.5f;
@@ -5225,9 +5541,9 @@ namespace UniversalDisplayLib
         // -- More for modders --
 
         /// <summary>
-        /// For code mods: a pane opened (true) or shut (false) - (block entity, pane index, open). Raised on the SERVER when
-        /// the pane changes and on each CLIENT when the change arrives, so a listener on either side hears it. A listener
-        /// that throws is logged and skipped, never allowed to break the window.
+        /// For code mods: a pane opened (true) or shut (false) - (block entity, pane index, open). Raised on the SERVER
+        /// when the pane changes and on each CLIENT when the change arrives, so a listener on either side hears it. A
+        /// listener that throws is logged and skipped, never allowed to break the window.
         /// </summary>
         public static event System.Action<BEUniversalDisplay, int, bool> PaneChanged;
 
@@ -5242,7 +5558,9 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>Client: the open/close sound for what just moved - a pane's own openSound / closeSound, else the block's.</summary>
+        /// <summary>
+        /// Client: the open/close sound for what just moved - a pane's own openSound / closeSound, else the block's.
+        /// </summary>
         void PlayOpenCloseSound(bool[] before)
         {
             PlayCloseThud(before);
@@ -5258,7 +5576,10 @@ namespace UniversalDisplayLib
             soundHandler?.PlaySlideSound(ChangedPanesAreSolid(before));
         }
 
-        /// <summary>The block info's state line: the panes' own openState / closedState when any pane names them, else Open / Closed.</summary>
+        /// <summary>
+        /// The block info's state line: the panes' own openState / closedState when any pane names them, else Open /
+        /// Closed.
+        /// </summary>
         string StateLine()
         {
             FrameBoxGroup named = (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>())
@@ -5272,7 +5593,9 @@ namespace UniversalDisplayLib
         /// <summary>Server: each opening counts up, so a close timed for an earlier opening does nothing.</summary>
         int[] _openSeq = Array.Empty<int>();
 
-        /// <summary>Server: shut this pane by itself after its autoCloseSeconds (FrameBoxGroup.AutoCloseSeconds), if it has one.</summary>
+        /// <summary>
+        /// Server: shut this pane by itself after its autoCloseSeconds (FrameBoxGroup.AutoCloseSeconds), if it has one.
+        /// </summary>
         void ScheduleAutoClose(int pane)
         {
             if (Api?.Side != EnumAppSide.Server) return;
@@ -5302,9 +5625,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Server: would pane <paramref name="pane"/>, opened with <paramref name="animOpen"/>, have room in every block it
-        /// reaches? Each must be empty (air or something replaceable, no fluid) or already hold this window's own filler,
-        /// and the player must be allowed to build there.
+        /// Server: would pane <paramref name="pane"/>, opened with <paramref name="animOpen"/>, have room in every
+        /// block it reaches? Each must be empty (air or something replaceable, no fluid) or already hold this window's
+        /// own filler, and the player must be allowed to build there.
         /// </summary>
         bool HasRoomToOpen(int pane, string animOpen, IPlayer byPlayer)
         {
@@ -5312,7 +5635,7 @@ namespace UniversalDisplayLib
             string[] anims = Enumerable.Range(0, groups.Length).Select(OpenAnimFor).ToArray();
             if (pane < 0 || pane >= anims.Length) return true;
             anims[pane] = animOpen ?? "";
-            Reach.PaneBoxes measured = Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims);
+            Reach.PaneBoxes measured = Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims, paneStates);
             Cuboidf open = measured?.Open[pane];
             if (open == null) return true;
             // the whole swing, not just where it ends (a classic leaf's tip sweeps across the opening on its way out)
@@ -5328,8 +5651,9 @@ namespace UniversalDisplayLib
                 if (ba.GetBlockEntity(at) is BEAutoBoxesFiller filler)
                 {
                     if (filler.Owner?.Equals(Pos) == true || filler.HasSharer(Pos)) continue;
-                    // a tall window's own upper block, or a space another window's leaf swung into (two shutters folding into
-                    // one gap - shared, as before the rebuild): room if the pane misses everything already there
+                    // a tall window's own upper block, or a space another window's leaf swung into (two shutters
+                    // folding into one gap - shared, as before the rebuild): room if the pane misses everything already
+                    // there
                     bool someone = false;
                     foreach (BlockPos who in filler.AllOwners())
                     {
@@ -5364,8 +5688,8 @@ namespace UniversalDisplayLib
             && Math.Min(a.Z2, b.Z2) - Math.Max(a.Z1, b.Z1) > RoomOverlap;
 
         /// <summary>
-        /// What a block in a space takes up there: a window its collision (it follows its panes, and holds other windows'
-        /// leaves open into it - not the asking window's own), anything else its outline.
+        /// What a block in a space takes up there: a window its collision (it follows its panes, and holds other
+        /// windows' leaves open into it - not the asking window's own), anything else its outline.
         /// </summary>
         static Cuboidf[] OccupiedIn(IBlockAccessor ba, BlockPos at, Block block, BlockPos asker) =>
             (ba.GetBlockEntity(at) is BEUniversalDisplay there ? there.CollisionExcept(asker) : block.GetSelectionBoxes(ba, at)) ?? Array.Empty<Cuboidf>();
@@ -5378,7 +5702,7 @@ namespace UniversalDisplayLib
         {
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
             string[] anims = Enumerable.Range(0, groups.Length).Select(OpenAnimFor).ToArray();
-            Reach.PaneBoxes measured = pane >= 0 && pane < anims.Length ? Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims) : null;
+            Reach.PaneBoxes measured = pane >= 0 && pane < anims.Length ? Reach.PaneBoxes.For(Api, MeasuredBlock()?.Shape, anims, paneStates) : null;
             Cuboidf shut = measured?.Shut[pane];
             if (shut == null) return false;
             // where it shuts AND the way back there (the same swing as opening, run backwards)

@@ -49,38 +49,46 @@ namespace UniversalDisplayLib
         /// A shutter board's snow, just off the wood; 0.012 stands visibly off the boards.
         /// </summary>
         const float BoardLift = 0.004f;
-        /// <summary>Frost steps a second the layer creeps until the weather has been looked at (then FrostGrowRate / FrostMeltRate).</summary>
+        /// <summary>
+        /// Frost steps a second the layer creeps until the weather has been looked at (then FrostGrowRate /
+        /// FrostMeltRate).
+        /// </summary>
         internal const float FrostCreepPerSecond = 0.25f;
         /// <summary>
-        /// How many snow steps a second the layer creeps (16 steps = about 45 s at the fastest) - a little quicker than the
-        /// heaviest snow adds them (3 a check, ~11 s), so it keeps up and never lags far behind the weather.
+        /// How many snow steps a second the layer creeps (16 steps = about 45 s at the fastest) - a little quicker than
+        /// the heaviest snow adds them (3 a check, ~11 s), so it keeps up and never lags far behind the weather.
         /// </summary>
         internal const float SnowCreepPerSecond = 0.35f;
 
-        /// <summary>Client: the windows with rain or frost on their glass layer now (GlassLayerRenderer draws them).</summary>
+        /// <summary>
+        /// Client: the windows with rain or frost on their glass layer now (GlassLayerRenderer draws them).
+        /// </summary>
         internal static readonly HashSet<BEUniversalDisplay> Layered = new();
 
         internal sealed class GlassPiece
         {
-            /// <summary>The rain, one mesh per rain pattern (null: no block of this piece uses it) - RainVariant.</summary>
+            /// <summary>
+            /// The rain, one mesh per rain pattern (null: no block of this piece uses it) - RainVariant.
+            /// </summary>
             public readonly MeshRef[] Rain = new MeshRef[DropPatterns];
             /// <summary>
-            /// A shutter leaf's rain on its BACK faces, the same way: an open leaf folds back against the wall and turns
-            /// its back to the weather, and the wood is not see-through, so the rain must be on the side now facing out.
+            /// A shutter leaf's rain on its BACK faces, the same way: an open leaf folds back against the wall and
+            /// turns its back to the weather, and the wood is not see-through, so the rain must be on the side now
+            /// facing out.
             /// </summary>
             public readonly MeshRef[] RainBack = new MeshRef[DropPatterns];
             /// <summary>One quad per pane, with its picture size in texels (PaneArt.SizeFor).</summary>
             public readonly List<(MeshRef mesh, int w, int h, float bottom, bool upper)> Panes = new();
             /// <summary>
-            /// Per pane (same order): the way its quad faces, unturned - drawn only while that faces the weather after the
-            /// joint has moved it; null = always drawn. Only a shutter leaf's boards have it (front AND back faces, so an
-            /// open leaf, folded back against the wall, shows snow on the side now facing out).
+            /// Per pane (same order): the way its quad faces, unturned - drawn only while that faces the weather after
+            /// the joint has moved it; null = always drawn. Only a shutter leaf's boards have it (front AND back faces,
+            /// so an open leaf, folded back against the wall, shows snow on the side now facing out).
             /// </summary>
             public readonly List<Vec3f> Facing = new();
             public int Joint;
             /// <summary>
-            /// DAMP WOOD: the outside wood faces (and the tops on the outer half), one mesh per damp pattern - each block
-            /// its own pattern (DampVariant); for a shutter leaf also its back faces. Null: none.
+            /// DAMP WOOD: the outside wood faces (and the tops on the outer half), one mesh per damp pattern - each
+            /// block its own pattern (DampVariant); for a shutter leaf also its back faces. Null: none.
             /// </summary>
             public readonly MeshRef[] DampFront = new MeshRef[PaneArt.DampPatterns], DampBack = new MeshRef[PaneArt.DampPatterns];
             /// <summary>
@@ -90,7 +98,9 @@ namespace UniversalDisplayLib
             public Vec3f FrontFacing, BackFacing;
         }
 
-        /// <summary>The layer: one piece for the still glass (joint -1) and one per moving pane (its root's joint).</summary>
+        /// <summary>
+        /// The layer: one piece for the still glass (joint -1) and one per moving pane (its root's joint).
+        /// </summary>
         internal readonly List<GlassPiece> LayerPieces = new();
         /// <summary>The animator the pieces' joints belong to (a new animator -> rebuilt).</summary>
         internal AnimatorBase LayerAnimator;
@@ -125,13 +135,16 @@ namespace UniversalDisplayLib
         internal float DampShown;
         internal const float DampSoakPerSecond = 0.18f, DampDryPerSecond = 0.053f;
         /// <summary>
-        /// Behind a SHUT External Shutter the wood is out of the rain: what damp it had goes in about half a minute, not
-        /// the slow drying in the open.
+        /// Behind a SHUT External Shutter the wood is out of the rain: what damp it had goes in about half a minute,
+        /// not the slow drying in the open.
         /// </summary>
         internal bool DampSheltered;
         internal const float DampShelteredDryPerSecond = 0.5f;
         bool _rainSettled;
-        /// <summary>The frost step the weather wants (0 clear to PaneArt.FrostSteps, FrostGlass.UpdateFrost), and the step drawn now, creeping to it.</summary>
+        /// <summary>
+        /// The frost step the weather wants (0 clear to PaneArt.FrostSteps, FrostGlass.UpdateFrost), and the step drawn
+        /// now, creeping to it.
+        /// </summary>
         internal int FrostTarget;
         internal float FrostShown;
         /// <summary>The same for the snow on the glass (0 to PaneArt.SnowSteps).</summary>
@@ -144,7 +157,10 @@ namespace UniversalDisplayLib
         /// </summary>
         internal int GrimeTarget;
         internal float GrimeShown;
-        /// <summary>How thick the grime should be (the storm's strength) and is drawn now (-1 until first set); eased like the frost's.</summary>
+        /// <summary>
+        /// How thick the grime should be (the storm's strength) and is drawn now (-1 until first set); eased like the
+        /// frost's.
+        /// </summary>
         internal float GrimeThickTarget, GrimeThick = -1f;
         bool _grimeSettled;
         /// <summary>
@@ -157,16 +173,21 @@ namespace UniversalDisplayLib
         long _layerCheckAt;
 
         string _layerShape;
-        /// <summary>The model the layer was built from: open and shut are separate blocks with the same model.</summary>
+        /// <summary>
+        /// The model the layer was built from: open and shut are separate blocks with the same model.
+        /// </summary>
         string LayerShapeKey => Block?.Shape?.Base?.ToString() ?? "";
-        /// <summary>The weather side the layer was built for (GlassLayerRenderer: which way a shutter board faces now).</summary>
+        /// <summary>
+        /// The weather side the layer was built for (GlassLayerRenderer: which way a shutter board faces now).
+        /// </summary>
         internal Vec3i LayerSideNormal = new Vec3i();
         float _layerAngle = float.NaN;
 
         /// <summary>
-        /// Renderer: where the piece for <paramref name="joint"/> is now, in the block's own unturned space - the animator's
-        /// transform for that joint (null = identity: the still glass, or no such joint). The one shared buffer is handed
-        /// back - used at once by the renderer (render thread only), so nothing is made per piece per frame.
+        /// Renderer: where the piece for <paramref name="joint"/> is now, in the block's own unturned space - the
+        /// animator's transform for that joint (null = identity: the still glass, or no such joint). The one shared
+        /// buffer is handed back - used at once by the renderer (render thread only), so nothing is made per piece per
+        /// frame.
         /// </summary>
         internal float[] LayerJointMatrix(int joint)
         {
@@ -203,7 +224,10 @@ namespace UniversalDisplayLib
             if (_layerShape != LayerShapeKey) StopGlassLayer();
         }
 
-        /// <summary>Client tick, every second: how hard it rains here, whether there is frost to draw; builds the layer once per block, turn, side and animator.</summary>
+        /// <summary>
+        /// Client tick, every second: how hard it rains here, whether there is frost to draw; builds the layer once per
+        /// block, turn, side and animator.
+        /// </summary>
         void UpdateGlassLayer()
         {
             if (capi == null || IsEmbedded || Block == null || LayerCodes.Count == 0) return;
@@ -361,7 +385,10 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>The element called <paramref name="name"/> anywhere in the tree, with its path ("parent/child") for SelectiveElements.</summary>
+        /// <summary>
+        /// The element called <paramref name="name"/> anywhere in the tree, with its path ("parent/child") for
+        /// SelectiveElements.
+        /// </summary>
         static ShapeElement FindElement(ShapeElement[] elements, string name, string prefix, out string path)
         {
             path = null;
@@ -404,10 +431,15 @@ namespace UniversalDisplayLib
         /// <summary>How much of the window's snow an upper pane gets.</summary>
         internal const float UpperSnowShare = 0.5f;
 
-        /// <summary>A shutter: its snow is drawn a little on each board (PaneArt.BoardSnow), not as a window's drift.</summary>
+        /// <summary>
+        /// A shutter: its snow is drawn a little on each board (PaneArt.BoardSnow), not as a window's drift.
+        /// </summary>
         internal bool BoardSnow => SnowOnly;
 
-        /// <summary>The layer piece for the glass in <paramref name="source"/> (unturned, as the shape draws it), uploaded - false if it had no glass.</summary>
+        /// <summary>
+        /// The layer piece for the glass in <paramref name="source"/> (unturned, as the shape draws it), uploaded -
+        /// false if it had no glass.
+        /// </summary>
         bool AddLayerPiece(MeshData source, BlockFacing side, int joint)
         {
             if (source?.xyz == null || source.Uv == null) return false;
@@ -529,9 +561,9 @@ namespace UniversalDisplayLib
 
         /// <summary>
         /// DAMP WOOD: the piece's wood faces the rain reaches - those facing out and the tops (sills, rails), on the
-        /// outside half - each laid with the damp picture once per block, BoardLift off the wood; a shutter leaf's backs as well
-        /// (folded open, they face the weather). A window's wood is its "wood" codes (WoodCodes); a shutter's is its layer
-        /// (marked as its "glass"). False if the piece has none.
+        /// outside half - each laid with the damp picture once per block, BoardLift off the wood; a shutter leaf's
+        /// backs as well (folded open, they face the weather). A window's wood is its "wood" codes (WoodCodes); a
+        /// shutter's is its layer (marked as its "glass"). False if the piece has none.
         /// </summary>
         /// <summary>
         /// The damp faces already laid this build, over ALL the window's pieces (in their rest pose): a face that turns
@@ -646,8 +678,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// A shutter board's picture flipped one of four ways, picked from where the board is - boards of one size share a
-        /// spot picture, and without this every board showed the same spots (bit 1 left-right, bit 2 upside down).
+        /// A shutter board's picture flipped one of four ways, picked from where the board is - boards of one size
+        /// share a spot picture, and without this every board showed the same spots (bit 1 left-right, bit 2 upside
+        /// down).
         /// </summary>
         static int BoardFlip(float w1, float y1)
         {
@@ -677,8 +710,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// A quad on a face's own four corners (turned block space), moved (liftX, liftZ) off it, its picture spread over the
-        /// face's extent along the wall (w1..w2) and up it (y1..y2, top of the picture at the top), stored unturned.
+        /// A quad on a face's own four corners (turned block space), moved (liftX, liftZ) off it, its picture spread
+        /// over the face's extent along the wall (w1..w2) and up it (y1..y2, top of the picture at the top), stored
+        /// unturned.
         /// </summary>
         static void AddCornerQuad(MeshData layer, float[] unturn, bool depthX, Vec3f[] corners, float liftX, float liftZ,
                                   float w1, float w2, float y1, float y2, int flip = 0)
@@ -697,7 +731,9 @@ namespace UniversalDisplayLib
             layer.AddIndices(start, start + 1, start + 2, start, start + 2, start + 3);
         }
 
-        /// <summary>A quad from (w1, y1) to (w2, y2) on the plane, its picture from (u1, v1) to (u2, v2), stored unturned.</summary>
+        /// <summary>
+        /// A quad from (w1, y1) to (w2, y2) on the plane, its picture from (u1, v1) to (u2, v2), stored unturned.
+        /// </summary>
         static void AddLayerQuad(MeshData layer, float[] unturn, bool depthX, float plane,
                                  float w1, float w2, float y1, float y2, float u1, float u2, float v1, float v2)
         {
@@ -807,10 +843,10 @@ namespace UniversalDisplayLib
     internal enum PaneKind { Frost, Grime, Snow }
 
     /// <summary>
-    /// Draws the glass layers (GlassLayer) after the see-through pass, so they lie over the glass, blended, writing no depth
-    /// (whatever is behind still shows), both sides (rain and frost on a window show from indoors too). The standard shader
-    /// is set up ONCE a frame for all of them; each window then only gets its own light and model matrix. Frost first, the
-    /// rain over it. Any failure turns it off for the session with one warning.
+    /// Draws the glass layers (GlassLayer) after the see-through pass, so they lie over the glass, blended, writing no
+    /// depth (whatever is behind still shows), both sides (rain and frost on a window show from indoors too). The
+    /// standard shader is set up ONCE a frame for all of them; each window then only gets its own light and model
+    /// matrix. Frost first, the rain over it. Any failure turns it off for the session with one warning.
     /// </summary>
     public sealed class GlassLayerRenderer : IRenderer
     {
@@ -841,9 +877,14 @@ namespace UniversalDisplayLib
         readonly LoadedTexture[,] dampFrames = new LoadedTexture[PaneArt.DampSteps, PaneArt.DampPatterns];
         /// <summary>How dark the damp shows over the wood: 1 = as drawn.</summary>
         const float DampOpacity = 1f;
-        /// <summary>The frost / grime / snow pictures made so far: (w, h, kind, step, pattern, board, frost thickness, Christmas) -> texture.</summary>
+        /// <summary>
+        /// The frost / grime / snow pictures made so far: (w, h, kind, step, pattern, board, frost thickness,
+        /// Christmas) -> texture.
+        /// </summary>
         readonly Dictionary<(int, int, PaneKind, int, int, bool, int, bool), LoadedTexture> paneTextures = new();
-        /// <summary>How fast the frost thickens or thins as the temperature changes: thinnest to solid ice in about 50 s.</summary>
+        /// <summary>
+        /// How fast the frost thickens or thins as the temperature changes: thinnest to solid ice in about 50 s.
+        /// </summary>
         const float FrostThickPerSecond = 0.02f;
         bool failed;
 
@@ -1027,10 +1068,9 @@ namespace UniversalDisplayLib
                             DrawCreeping(prog, rpi, mesh, w, h, PaneKind.Snow, upper ? snowShown * BEUniversalDisplay.UpperSnowShare : snowShown, PaneArt.SnowSteps, panePattern, 1f, be.BoardSnow);
                             fade = 1f;
                         }
-                        // RAIN
-                        // RAIN: each pattern its own point in the drop loop, so blocks sharing a pattern still run apart from the rest
-                        // (a shutter board's rain on whichever side is not turned away from the weather - an open leaf
-                        // folds its front to the wall and turns its back out)
+                        // RAIN RAIN: each pattern its own point in the drop loop, so blocks sharing a pattern still run
+                        // apart from the rest (a shutter board's rain on whichever side is not turned away from the
+                        // weather - an open leaf folds its front to the wall and turns its back out)
                         if (be.RainShown > 0.01f && showRain)
                         {
                             float fronts = be.BoardSnow ? FacingWeight(piece.FrontFacing, side) : 1f;
@@ -1083,7 +1123,9 @@ namespace UniversalDisplayLib
         /// <summary>The facing fade the next draws take (FacingWeight); 1 outside a faced draw.</summary>
         float fade = 1f;
 
-        /// <summary>The damp at <paramref name="shown"/> steps (0 to PaneArt.DampSteps): step floor(shown) fading into the next.</summary>
+        /// <summary>
+        /// The damp at <paramref name="shown"/> steps (0 to PaneArt.DampSteps): step floor(shown) fading into the next.
+        /// </summary>
         void DrawDamp(IStandardShaderProgram prog, IRenderAPI rpi, MeshRef mesh, float shown, int pattern)
         {
             int lo = (int)Math.Floor(shown);
@@ -1092,7 +1134,10 @@ namespace UniversalDisplayLib
             if (lo < PaneArt.DampSteps && into > 0.01f) DrawWith(prog, rpi, mesh, DampTexture(lo + 1, pattern), into * DampOpacity);
         }
 
-        /// <summary>Rain at <paramref name="shown"/> levels (0 to DropLevels): level floor(shown) fading into the next; below 1, level 1 fading in.</summary>
+        /// <summary>
+        /// Rain at <paramref name="shown"/> levels (0 to DropLevels): level floor(shown) fading into the next; below 1,
+        /// level 1 fading in.
+        /// </summary>
         void DrawRain(IStandardShaderProgram prog, IRenderAPI rpi, MeshRef mesh, float shown, int pattern, int frame)
         {
             int lo = (int)Math.Floor(shown);
@@ -1101,10 +1146,13 @@ namespace UniversalDisplayLib
             if (lo < BEUniversalDisplay.DropLevels && into > 0.01f) DrawWith(prog, rpi, mesh, RainTexture(lo, pattern, frame), into * RainOpacity);
         }
 
-        /// <summary>A creeping picture at <paramref name="shown"/> steps: step floor(shown) fading into the next.</summary>
         /// <summary>
-        /// The frost or the storm grime: its forming step (floor fading into the next, as DrawCreeping) at its thickness - the
-        /// two nearest of its thickness pictures, faded between - so both the forming and the thickening are smooth.
+        /// A creeping picture at <paramref name="shown"/> steps: step floor(shown) fading into the next.
+        /// </summary>
+        /// <summary>
+        /// The frost or the storm grime: its forming step (floor fading into the next, as DrawCreeping) at its
+        /// thickness - the two nearest of its thickness pictures, faded between - so both the forming and the
+        /// thickening are smooth.
         /// </summary>
         void DrawThick(IStandardShaderProgram prog, IRenderAPI rpi, MeshRef mesh, int w, int h, PaneKind kind, float shown, int steps,
                        float thick, int thickLevels, int pattern, float opacity)

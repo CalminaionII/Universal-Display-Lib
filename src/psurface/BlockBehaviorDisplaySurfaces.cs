@@ -15,13 +15,12 @@ namespace UniversalDisplayLib
     /// <summary>
     /// Our own take on vanilla's <c>Display</c> block behaviour.
     ///
-    /// Parses <c>psurface*</c> elements out of the block shape and owns the grid
-    /// of placement pads, exactly like BlockBehaviorDisplay — but keeps the frame
-    /// and pane boxes in the same place, and hands all box queries to the block
-    /// entity so open/closed state can drive them.
+    /// Parses <c>psurface*</c> elements out of the block shape and owns the grid of placement pads, exactly like
+    /// BlockBehaviorDisplay — but keeps the frame and pane boxes in the same place, and hands all box queries to the
+    /// block entity so open/closed state can drive them.
     ///
-    /// Implements <see cref="ICustomSelectionBoxRender"/> so the green/red ghost
-    /// preview of the held item still appears.
+    /// Implements <see cref="ICustomSelectionBoxRender"/> so the green/red ghost preview of the held item still
+    /// appears.
     /// </summary>
     public class BlockBehaviorDisplaySurfaces : StrongBlockBehavior, ICustomSelectionBoxRender
     {
@@ -66,9 +65,9 @@ namespace UniversalDisplayLib
         public static readonly Size3f PottedItemSize = new Size3f(6f, 7f, 6f);
 
         /// <summary>
-        /// Vanilla's own display category, and the fallback when a psurface marker names
-        /// none. Also what an unpatched item's <c>displayable</c> entry is keyed under, so
-        /// it doubles as the source to inherit sizing and stacking from.
+        /// Vanilla's own display category, and the fallback when a psurface marker names none. Also what an unpatched
+        /// item's <c>displayable</c> entry is keyed under, so it doubles as the source to inherit sizing and stacking
+        /// from.
         /// </summary>
         public const string DefaultDisplayCategory = "shelf";
 
@@ -107,17 +106,18 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Bumped every time the grid is rebuilt.
         ///
-        /// WHY A COUNTER RATHER THAN GOING AND FINDING EVERY BLOCK. Each block entity caches
-        /// its own selection boxes derived from this grid, and rebuilding the grid does not
-        /// touch those - which is why changing PrecisePlacement appeared to need a relog even
-        /// after the rebuild landed. Walking every loaded chunk to invalidate them would mean
-        /// new chunk-iteration machinery and a cost paid up front; comparing an int when a
-        /// block's boxes are next ASKED FOR costs nothing until then, and a block nobody
-        /// looks at never pays at all.
+        /// WHY A COUNTER RATHER THAN GOING AND FINDING EVERY BLOCK. Each block entity caches its own selection boxes
+        /// derived from this grid, and rebuilding the grid does not touch those - which is why changing
+        /// PrecisePlacement appeared to need a relog even after the rebuild landed. Walking every loaded chunk to
+        /// invalidate them would mean new chunk-iteration machinery and a cost paid up front; comparing an int when a
+        /// block's boxes are next ASKED FOR costs nothing until then, and a block nobody looks at never pays at all.
         /// </summary>
         public static int GridGeneration { get; private set; }
 
-        /// <summary>Main thread: every display block rebuilds its boxes when next asked - a measured item size arrived (MeasuredItemSizes).</summary>
+        /// <summary>
+        /// Main thread: every display block rebuilds its boxes when next asked - a measured item size arrived
+        /// (MeasuredItemSizes).
+        /// </summary>
         public static void BumpGeneration() => GridGeneration++;
 
         /// <summary>
@@ -170,18 +170,16 @@ namespace UniversalDisplayLib
             var surfaces = new List<DisplaySurface>();
             var boxes = new List<CuboidfWithId>();
 
-            // Read ONCE, here, because the grid is built once at block load — which is also
-            // why changing it needs a restart. Two or one, never more: half a voxel is already
-            // one pixel of a 32x32 texture, and doubling again would be sixteen times the
-            // boxes for a difference nobody can see.
-            // ServerRules, not the local config: on a server this is the server's rule, and
-            // asking our own copy is how a client came to draw a 32-grid against a server
-            // running a 16 one - see ServerRules.
+            // Read ONCE, here, because the grid is built once at block load — which is also why changing it needs a
+            // restart. Two or one, never more: half a voxel is already one pixel of a 32x32 texture, and doubling again
+            // would be sixteen times the boxes for a difference nobody can see. ServerRules, not the local config: on a
+            // server this is the server's rule, and asking our own copy is how a client came to draw a 32-grid against
+            // a server running a 16 one - see ServerRules.
             bool precise = builtPrecise;
 
             int steps = precise ? 2 : 1;
 
-            // Only top-level elements, matching vanilla.
+            // Top-level elements, matching vanilla
             foreach (ShapeElement element in shape.Elements)
             {
                 DisplaySurface surface = DisplaySurface.TryParse(element, api.Logger);
@@ -191,21 +189,65 @@ namespace UniversalDisplayLib
                 boxes.AddRange(surface.BuildGridBoxes(maxXDivisions, maxZDivisions, steps));
             }
 
+            // and surfaces inside other elements: one inside a drawer moves with it (MovingSurfaces.cs)
+            string[] animOpen = FrameBoxGroups?.Select(g => g.AnimOpen ?? "").ToArray() ?? Array.Empty<string>();
+            var path = new List<ShapeElement>();
+            foreach (ShapeElement element in shape.Elements)
+                FindNestedSurfaces(api, shape, element, path, animOpen, surfaces, boxes, steps);
+
             Surfaces = surfaces.OrderBy(s => s.Index).ToArray();
             GridBoxes = boxes.ToArray();
             SurfaceElementNames = Surfaces.Select(s => s.ElementName).ToArray();
+            HasMovingSurfaces = Surfaces.Any(s => s.IsMoving);
+        }
+
+        /// <summary>Whether any surface sits in a moving part (a drawer) - MovingSurfaces.cs.</summary>
+        public bool HasMovingSurfaces { get; private set; }
+
+        /// <summary>
+        /// The psurfaces below the top level. Each is placed through the elements it sits in; one that a pane's open
+        /// animation moves (a drawer's floor) gets that pane and its open pose - MovingSurfaces.cs draws it with the
+        /// part.
+        /// </summary>
+        void FindNestedSurfaces(ICoreAPI api, Shape shape, ShapeElement element, List<ShapeElement> path, string[] animOpen,
+                                List<DisplaySurface> surfaces, List<CuboidfWithId> boxes, int steps)
+        {
+            if (element?.Children == null) return;
+            path.Add(element);
+            foreach (ShapeElement child in element.Children)
+            {
+                if (child == null) continue;
+                if (!DisplaySurface.IsSurfaceElement(child.Name))
+                {
+                    FindNestedSurfaces(api, shape, child, path, animOpen, surfaces, boxes, steps);
+                    continue;
+                }
+                DisplaySurface surface = DisplaySurface.TryParse(child, api.Logger);
+                if (surface == null) continue;
+                ShapeElement[] chain = path.Append(child).ToArray();
+                if (!Reach.PaneBoxes.NestedSurface(shape, chain, animOpen, out float[] from, out float[] to, out int pane, out float[] openPose))
+                {
+                    api.Logger.Warning("[UniversalDisplayLib] psurface '{0}' in {1} sits in a turned part; surfaces must be level at rest. Skipped.", child.Name, block.Code);
+                    continue;
+                }
+                surface.VoxelPosition = new Vec3f(from[0], from[1], from[2]);
+                surface.VoxelEnd = new Vec3f(to[0], to[1], to[2]);
+                surface.MovingPane = pane;
+                surface.OpenPose = openPose;
+                surface.ParentNames = path.Select(e => e.Name ?? "").ToArray();
+                surfaces.Add(surface);
+                boxes.AddRange(surface.BuildGridBoxes(maxXDivisions, maxZDivisions, steps));
+            }
+            path.RemoveAt(path.Count - 1);
         }
 
         /// <summary>
-        /// The surface whose NAME carries this index, e.g. 2 for
-        /// <c>psurface2-w14-h7-d6-windowdisplay</c>.
+        /// The surface whose NAME carries this index, e.g. 2 for <c>psurface2-w14-h7-d6-windowdisplay</c>.
         ///
-        /// Matched on the parsed index rather than array position on purpose. Slot ids
-        /// encode <c>surface.Index</c> (see BuildGridBoxes) and
-        /// <c>showSurfacesWhenStacked</c> lists the same numbers, so a positional lookup
-        /// silently disagreed with both as soon as the indices in a shape were not
-        /// contiguous from 0 — psurface4 with no psurface3 would return the wrong surface
-        /// or none, and the pads would stop working with nothing logged.
+        /// Matched on the parsed index rather than array position on purpose. Slot ids encode <c>surface.Index</c> (see
+        /// BuildGridBoxes) and <c>showSurfacesWhenStacked</c> lists the same numbers, so a positional lookup silently
+        /// disagreed with both as soon as the indices in a shape were not contiguous from 0 — psurface4 with no
+        /// psurface3 would return the wrong surface or none, and the pads would stop working with nothing logged.
         /// </summary>
         public DisplaySurface GetSurface(int index)
         {
@@ -220,9 +262,8 @@ namespace UniversalDisplayLib
             => GetSurface(surfaceIndex)?.DisplayCategory ?? "shelf";
 
         // ── Box routing ─────────────────────────────────────────────────────
-        // The block entity owns the complete set (frame + grid + placed items).
-        // PreventSubsequent returns its cached array directly. PreventDefault makes
-        // BlockGeneric copy it through List/ToArray on every query, also defeating
+        // The block entity owns the complete set (frame + grid + placed items). PreventSubsequent returns its cached
+        // array directly. PreventDefault makes BlockGeneric copy it through List/ToArray on every query, also defeating
         // Siding's source-array cache and shifting every placement pad again.
 
         public override Cuboidf[] GetSelectionBoxes(IBlockAccessor blockAccessor, BlockPos pos, ref EnumHandling handled)
@@ -252,9 +293,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Rotates the block-breaking decal to match the placed rotation. Without this
-        /// the crack overlay is built from the unrotated shape and sits at whatever
-        /// angle the block was authored at, not the angle it was placed at.
+        /// Rotates the block-breaking decal to match the placed rotation. Without this the crack overlay is built from
+        /// the unrotated shape and sits at whatever angle the block was authored at, not the angle it was placed at.
         /// </summary>
         public override void OnDecalTesselation(IWorldAccessor world, MeshData decalMesh, BlockPos pos, ref EnumHandling handled)
         {
@@ -269,21 +309,20 @@ namespace UniversalDisplayLib
         // ── Particles from stored items ─────────────────────────────────────
 
         /// <summary>
-        /// Opts the block into client particle ticks while something stored on a surface
-        /// can emit — a candle or an oil lamp on the sill.
+        /// Opts the block into client particle ticks while something stored on a surface can emit — a candle or an oil
+        /// lamp on the sill.
         ///
-        /// <c>handling</c> is left PassThrough when the answer is no, so the block's own
-        /// ParticleProperties branch still gets its say. Only a yes claims the decision:
-        /// vanilla treats any non-PassThrough behaviour as having answered for the block.
+        /// <c>handling</c> is left PassThrough when the answer is no, so the block's own ParticleProperties branch
+        /// still gets its say. Only a yes claims the decision: vanilla treats any non-PassThrough behaviour as having
+        /// answered for the block.
         ///
-        /// The client re-evaluates this on a **block change**, not a block-entity one.
-        /// That costs nothing here because anything with a flame also emits light, and
-        /// BEUniversalDisplay.ApplyLight already exchanges the block on placement — so the
-        /// ticker registers the moment a candle goes down. An item that emitted particles
-        /// but no light would wait for the periodic rescan instead.
+        /// The client re-evaluates this on a **block change**, not a block-entity one. That costs nothing here because
+        /// anything with a flame also emits light, and BEUniversalDisplay.ApplyLight already exchanges the block on
+        /// placement — so the ticker registers the moment a candle goes down. An item that emitted particles but no
+        /// light would wait for the periodic rescan instead.
         ///
-        /// **Not main-thread.** The rescan calls this from `OnSeperateThreadGameTick`, on
-        /// the "blockticking" thread — see the note on HasParticleEmittingItem.
+        /// **Not main-thread.** The rescan calls this from `OnSeperateThreadGameTick`, on the "blockticking" thread —
+        /// see the note on HasParticleEmittingItem.
         /// </summary>
         public override bool ShouldReceiveClientParticleTicks(IWorldAccessor world, IPlayer byPlayer, BlockPos pos, ref EnumHandling handling)
         {
@@ -303,9 +342,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Runs on the async particle thread, so the block entity is fetched through
-        /// <c>manager.BlockAccess</c> rather than the world accessor — vanilla's own
-        /// BlockOilLamp reaches for Api.World here, which is not thread-safe.
+        /// Runs on the async particle thread, so the block entity is fetched through <c>manager.BlockAccess</c> rather
+        /// than the world accessor — vanilla's own BlockOilLamp reaches for Api.World here, which is not thread-safe.
         /// </summary>
         public override void OnAsyncClientParticleTick(IAsyncParticleManager manager, BlockPos pos, float windAffectednessAtPos, float secondsTicking)
         {
@@ -325,10 +363,9 @@ namespace UniversalDisplayLib
         private static bool _warnedOffThread;
 
         /// <summary>
-        /// Both particle hooks run on client threads where nothing catches for us — an
-        /// escaping exception ends the thread and drops the player to the main menu, as an
-        /// NPE in ResolveBlocksOrItems did. Particles are decoration, so they are never
-        /// worth that. Logged once rather than per tick, since these fire continuously.
+        /// Both particle hooks run on client threads where nothing catches for us — an escaping exception ends the
+        /// thread and drops the player to the main menu, as an NPE in ResolveBlocksOrItems did. Particles are
+        /// decoration, so they are never worth that. Logged once rather than per tick, since these fire continuously.
         /// </summary>
         private void WarnOnceOffThread(IWorldAccessor world, Exception e)
         {
@@ -355,6 +392,16 @@ namespace UniversalDisplayLib
         /// own leaves a transform and nothing else behind.
         /// </summary>
         public static DisplayableAttributes GetDisplayableAttributes(ItemSlot slot, string displayType)
+            => ResolveSized(slot, displayType, true);
+
+        /// <summary>
+        /// As GetDisplayableAttributes, but the item's size before its tilt (ItemTilt) - for drawing it round its own
+        /// middle.
+        /// </summary>
+        public static DisplayableAttributes GetUntiltedDisplayableAttributes(ItemSlot slot, string displayType)
+            => ResolveSized(slot, displayType, false);
+
+        static DisplayableAttributes ResolveSized(ItemSlot slot, string displayType, bool tilted)
         {
             // ANY ITEM OR BLOCK GOES ON A DISPLAY. Only for an item with no display data of its own - one that has some
             // keeps it. Particles, folded clothes and the like are for patches, as before. Ground and chiselled floors
@@ -366,18 +413,17 @@ namespace UniversalDisplayLib
 
             // A PLANT'S OWN DEFAULTS FILL ANY GAP BEFORE THE GENERIC ONES DO.
             //
-            // This matters because of what the transform editor leaves behind. Editing a
-            // flower creates a `displayable.windowdisplay` carrying a transform and NOTHING
-            // else, and that entry then wins the resolution chain — so without this the plant
-            // silently loses both the things that made it work:
+            // This matters because of what the transform editor leaves behind. Editing a flower creates a
+            // `displayable.windowdisplay` carrying a transform and NOTHING else, and that entry then wins the
+            // resolution chain — so without this the plant silently loses both the things that made it work:
             //
             //   * its SIZE drops to the generic 6x4x6, so the height that puts it on a pot's
             //     rim goes from 7 to 4 and it lands three voxels low
             //   * its SHAPE goes, so it reverts from the potted form to a plain block mesh
             //     mid-edit — the editor destroying the very thing being tuned
             //
-            // Filling both back in means an author can nudge the position and watch the real
-            // plant move, which is the whole point of having the editor work on it.
+            // Filling both back in means an author can nudge the position and watch the real plant move, which is the
+            // whole point of having the editor work on it.
             if (dattr.Size == null || dattr.Shape == null)
             {
                 PlantContainerProps potted = PottedProps(slot?.Itemstack?.Collectible);
@@ -419,26 +465,33 @@ namespace UniversalDisplayLib
             // takes. Placed: the size it carries; in hand: its holder's pending size. See ItemScale.
             dattr.Size = ItemScale.Scaled(dattr.Size, ItemScale.For(slot));
 
+            // THE PLAYER'S TILT: the box round the tilted item, so fitting, stacking and collision see the space it
+            // really takes. See ItemTilt.
+            if (tilted)
+            {
+                var tilt = ItemTilt.For(slot);
+                dattr.Size = ItemTilt.Tilted(dattr.Size, tilt);
+                if (!ItemTilt.None(tilt)) ItemTilt.MarkTilted(dattr);
+            }
+
             return dattr;
         }
 
         /// <summary>
-        /// The stack's <c>type</c> for an item whose display data is keyed by type rather than
-        /// by block code — vanilla clutter and anything else carrying
-        /// <c>TypedDisplayableProps</c>. Null for everything else, which is nearly everything.
+        /// The stack's <c>type</c> for an item whose display data is keyed by type rather than by block code — vanilla
+        /// clutter and anything else carrying <c>TypedDisplayableProps</c>. Null for everything else, which is nearly
+        /// everything.
         ///
-        /// **Why this exists.** Clutter declares its sizes in that behaviour's properties, a map
-        /// keyed by type (<c>pottery/art1</c>) and then by category, and the type lives in the
-        /// ITEMSTACK'S ATTRIBUTES. So every piece of clutter in the game is the same
-        /// <see cref="CollectibleObject"/> and the same block <c>clutter</c> — meaning anything
-        /// keyed on the collectible, as the size editor and its output file both were, flattens
-        /// a hundred different objects onto one set of numbers. Tune one pot and they all move.
+        /// **Why this exists.** Clutter declares its sizes in that behaviour's properties, a map keyed by type
+        /// (<c>pottery/art1</c>) and then by category, and the type lives in the ITEMSTACK'S ATTRIBUTES. So every piece
+        /// of clutter in the game is the same <see cref="CollectibleObject"/> and the same block <c>clutter</c> —
+        /// meaning anything keyed on the collectible, as the size editor and its output file both were, flattens a
+        /// hundred different objects onto one set of numbers. Tune one pot and they all move.
         ///
-        /// Public source: <c>anegostudios/vssurvivalmod</c>,
-        /// <c>CollectibleBehavior/BehaviorDisplayableProps.cs</c> — the lookup is
-        /// <c>Attributes.GetString("type")</c> matched against the map's keys with
-        /// <c>WildcardUtil.Match</c>, then a bare <c>TryGetValue(displayType)</c> with no
-        /// fallback. That missing fallback is why our shelf re-ask exists at all.
+        /// Public source: <c>anegostudios/vssurvivalmod</c>, <c>CollectibleBehavior/BehaviorDisplayableProps.cs</c> —
+        /// the lookup is <c>Attributes.GetString("type")</c> matched against the map's keys with
+        /// <c>WildcardUtil.Match</c>, then a bare <c>TryGetValue(displayType)</c> with no fallback. That missing
+        /// fallback is why our shelf re-ask exists at all.
         /// </summary>
         public static string TypedKeyOf(ItemSlot slot)
         {
@@ -450,24 +503,23 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The typed-props behaviour on a collectible, or null. Separate from
-        /// <see cref="TypedKeyOf"/> because the writer needs the map itself, not just the key.
+        /// The typed-props behaviour on a collectible, or null. Separate from <see cref="TypedKeyOf"/> because the
+        /// writer needs the map itself, not just the key.
         /// </summary>
         public static CollectibleBehaviorTypedDisplayableProps TypedPropsBehaviour(CollectibleObject c)
             => c?.GetCollectibleBehavior<CollectibleBehaviorTypedDisplayableProps>(withInheritance: true);
 
         /// <summary>
-        /// Per-collectible size overrides set by the in-game size editor. Empty in normal
-        /// play, so the lookup above costs one <c>Count</c> check and nothing else.
+        /// Per-collectible size overrides set by the in-game size editor. Empty in normal play, so the lookup above
+        /// costs one <c>Count</c> check and nothing else.
         ///
-        /// Keyed on the COLLECTIBLE **and its typed key** — see <see cref="TypedKeyOf"/>. For
-        /// nearly everything the second half is null and this behaves as it always did: one
-        /// number shared by every stack of that item on every window, which is what makes it
-        /// useful for writing a patch. Tuning one flower on one sill tunes them all.
+        /// Keyed on the COLLECTIBLE **and its typed key** — see <see cref="TypedKeyOf"/>. For nearly everything the
+        /// second half is null and this behaves as it always did: one number shared by every stack of that item on
+        /// every window, which is what makes it useful for writing a patch. Tuning one flower on one sill tunes them
+        /// all.
         ///
-        /// The typed half exists for clutter, where one collectible covers ~100 objects whose
-        /// sizes differ. Without it, tuning a pot resized every pot, plate and bottle in the
-        /// game at once.
+        /// The typed half exists for clutter, where one collectible covers ~100 objects whose sizes differ. Without it,
+        /// tuning a pot resized every pot, plate and bottle in the game at once.
         /// </summary>
         public static readonly Dictionary<(CollectibleObject, string), Size3f> SizeOverrides = new();
 
@@ -550,7 +602,9 @@ namespace UniversalDisplayLib
             return FreshCopyOf(known.Entry);
         }
 
-        /// <summary><paramref name="props"/> null: the item has no IDisplayableProps, and <paramref name="slot"/> is not read.</summary>
+        /// <summary>
+        /// <paramref name="props"/> null: the item has no IDisplayableProps, and <paramref name="slot"/> is not read.
+        /// </summary>
         private static DisplayableAttributes ResolveDisplayableAttributes(ItemSlot slot, CollectibleObject collectible,
                                                                           string displayType, IDisplayableProps props)
         {
@@ -625,19 +679,17 @@ namespace UniversalDisplayLib
 
             // LAST RESORT: a plant that vanilla knows how to put in a flowerpot.
             //
-            // Flowers carry NO display data at all — no `displayable`, no `shelvable` — so
-            // without this they cannot be placed on a surface and the click falls through to
-            // ordinary block placement, which answers "requires fertile ground". What they DO
-            // carry is `plantContainable`, which is how they get into vanilla's own pots, and
-            // it holds exactly what is needed: the potted shape and the per-plant textures.
+            // Flowers carry NO display data at all — no `displayable`, no `shelvable` — so without this they cannot be
+            // placed on a surface and the click falls through to ordinary block placement, which answers "requires
+            // fertile ground". What they DO carry is `plantContainable`, which is how they get into vanilla's own pots,
+            // and it holds exactly what is needed: the potted shape and the per-plant textures.
             //
-            // Reading it rather than patching each flower is the point. Every pottable plant
-            // declares it, vanilla and modded alike, because it is the only way into a
-            // flowerpot — so this covers plants this project has never seen, for free.
+            // Reading it rather than patching each flower is the point. Every pottable plant declares it, vanilla and
+            // modded alike, because it is the only way into a flowerpot — so this covers plants this project has never
+            // seen, for free.
             //
-            // DELIBERATELY THE LAST BRANCH. Anything with real display data of its own keeps
-            // it, so nothing that works today can change behaviour. Only items that would
-            // otherwise be rejected outright reach here.
+            // DELIBERATELY THE LAST BRANCH. Anything with real display data of its own keeps it, so nothing that works
+            // today can change behaviour. Only items that would otherwise be rejected outright reach here.
             PlantContainerProps potted = PottedProps(collectible);
             if (potted != null)
             {
@@ -647,8 +699,8 @@ namespace UniversalDisplayLib
                     // and how far it lifts anything stacked on top of it.
                     Size = PottedItemSize,
 
-                    // Without this a plant cannot go ON a pot at all: stacking is gated on
-                    // the item being placed, not on what is underneath.
+                    // Without this a plant cannot go ON a pot at all: stacking is gated on the item being placed, not
+                    // on what is underneath.
                     Behavior = EnumDisplayableBehavior.Stacking,
 
                     Shape = potted.Shape,
@@ -675,8 +727,8 @@ namespace UniversalDisplayLib
                         ScaleXYZ = new Vec3f(1f, 1f, 1f)
                     },
 
-                    // A pot already has its own jitter. Letting the plant turn independently
-                    // makes the two visibly disagree.
+                    // A pot already has its own jitter. Letting the plant turn independently makes the two visibly
+                    // disagree.
                     RandYRotAngle = 0
                 };
             }
@@ -687,16 +739,15 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Vanilla's own "this plant goes in a flowerpot" description, or null.
         ///
-        /// The key is <c>plantContainable.smallContainer</c> — small being the flowerpot,
-        /// large being the planter. Read through <c>AsObject</c> with the collectible's own
-        /// domain so a modded plant resolves its shape and textures against its own assets
-        /// rather than ours, which is what vanilla's BlockEntityPlantContainer does.
+        /// The key is <c>plantContainable.smallContainer</c> — small being the flowerpot, large being the planter. Read
+        /// through <c>AsObject</c> with the collectible's own domain so a modded plant resolves its shape and textures
+        /// against its own assets rather than ours, which is what vanilla's BlockEntityPlantContainer does.
         /// </summary>
         public static PlantContainerProps PottedProps(CollectibleObject collectible)
         {
             if (collectible == null) return null;
-            // read once per item and attributes object (ForgetDisplayData) - asked on every resolve of a plant with no size
-            // or shape of its own
+            // read once per item and attributes object (ForgetDisplayData) - asked on every resolve of a plant with no
+            // size or shape of its own
             JsonObject from = collectible.Attributes;
             if (pottedProps.TryGetValue(collectible, out var known) && ReferenceEquals(known.From, from)) return known.Props;
             JsonObject node = from?["plantContainable"]["smallContainer"];
@@ -706,16 +757,15 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The flat attribute name the in-game transform editor edits under. Vanilla's
-        /// equivalent is "onshelfTransform".
+        /// The flat attribute name the in-game transform editor edits under. Vanilla's equivalent is
+        /// "onshelfTransform".
         /// </summary>
         public const string TransformTarget = "onUniversalDisplayTransform";
 
         /// <summary>
-        /// The pre-rename attribute name, still READ so that patches written against it keep
-        /// working. It is published API — anything anywhere may already set it — and a
-        /// transform that silently stops being applied is the worst kind of break, because the
-        /// item still places and merely looks wrong.
+        /// The pre-rename attribute name, still READ so that patches written against it keep working. It is published
+        /// API — anything anywhere may already set it — and a transform that silently stops being applied is the worst
+        /// kind of break, because the item still places and merely looks wrong.
         ///
         /// Only read, never written: the editor writes the current name.
         /// </summary>
@@ -845,10 +895,9 @@ namespace UniversalDisplayLib
             CollectibleBehaviorTypedDisplayableProps bh = TypedPropsBehaviour(collectible);
             if (bh?.PropsByCode == null || string.IsNullOrEmpty(type) || tf == null) return false;
 
-            // The key may be a WILDCARD - "pottery/*" legitimately covers the aimed type - so
-            // the entry to edit is the one that MATCHES, not one named after the stack. Editing
-            // a copy filed under the literal type would shadow the author's own wildcard and
-            // leave the file describing something the game never read.
+            // The key may be a WILDCARD - "pottery/*" legitimately covers the aimed type - so the entry to edit is the
+            // one that MATCHES, not one named after the stack. Editing a copy filed under the literal type would shadow
+            // the author's own wildcard and leave the file describing something the game never read.
             string key = null;
             foreach (var kv in bh.PropsByCode)
             {
@@ -863,8 +912,8 @@ namespace UniversalDisplayLib
             Dictionary<string, DisplayableAttributes> byCategory = bh.PropsByCode[key];
             if (!byCategory.TryGetValue(category, out DisplayableAttributes entry) || entry == null)
             {
-                // Seed from whatever the item currently resolves to, so a transform edit does
-                // not silently discard the size, behaviour and category it already had.
+                // Seed from whatever the item currently resolves to, so a transform edit does not silently discard the
+                // size, behaviour and category it already had.
                 byCategory.TryGetValue(DefaultDisplayCategory, out DisplayableAttributes fallback);
                 entry = new DisplayableAttributes
                 {
@@ -945,8 +994,7 @@ namespace UniversalDisplayLib
             => collectible == null ? null : new DisplayableAttributes { Size = DefaultItemSize };
 
         /// <summary>
-        /// Items are positioned by their centre, so the mesh origin sits half a
-        /// footprint back from the clicked pad.
+        /// Items are positioned by their centre, so the mesh origin sits half a footprint back from the clicked pad.
         ///
         /// </summary>
         public static Vec3f GetCentreOffset(Size3f size) => new Vec3f(-size.Width / 2f, 0f, -size.Length / 2f);
@@ -1008,8 +1056,8 @@ namespace UniversalDisplayLib
             var explicitTarget = DisplaySlotId.Decode(boxId);
             if (be.IsEmbedded && explicitTarget is { IsPlacedItem: false })
             {
-                // Embedded displays expose only item boxes to the host. The real
-                // voxel floor is aimed at; its preview pad is resolved directly.
+                // Embedded displays expose only item boxes to the host. The real voxel floor is aimed at; its preview
+                // pad is resolved directly.
                 var padSurface = GetSurface(explicitTarget.SurfaceIndex);
                 if (padSurface == null) return;
                 var origin = StackPreviewOrigin(padSurface, explicitTarget);
@@ -1095,9 +1143,9 @@ namespace UniversalDisplayLib
                 return;
             }
 
-            // Preview the TURNED footprint. This is the whole value of rotating before
-            // placing: you can see a long item swing across the sill and go from red to
-            // black before you commit, rather than placing and discovering it did not fit.
+            // Preview the TURNED footprint. This is the whole value of rotating before placing: you can see a long item
+            // swing across the sill and go from red to black before you commit, rather than placing and discovering it
+            // did not fit.
             itemSize = RotatedFootprint(itemSize, PreviewRotationDeg(be, surface));
 
             Vec3f offset = GetCentreOffset(itemSize);
@@ -1113,8 +1161,8 @@ namespace UniversalDisplayLib
                                           itemSize.Height / 16f + 0.0625f,
                                           itemSize.Length / 16f)
                 .Translate(local.Start)
-                // The pending height nudge, so the box on an empty pad moves with the ghost.
-                // A level-0 placement has no pile under it, so this is the whole offset.
+                // The pending height nudge, so the box on an empty pad moves with the ghost. A level-0 placement has no
+                // pile under it, so this is the whole offset.
                 .Translate(offset.X / 16f,
                            be.SlotRestY(loc, surface, ghostAttr, null, PlacementHeight.For(capi, capi.World.Player)) / 16f,
                            offset.Z / 16f)
@@ -1132,16 +1180,15 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The footprint outline for an item about to be STACKED, drawn at the level it would
-        /// land on rather than at the item being aimed at.
+        /// The footprint outline for an item about to be STACKED, drawn at the level it would land on rather than at
+        /// the item being aimed at.
         ///
-        /// Built from the level-0 pad of the same column and lifted by
-        /// <c>BEUniversalDisplay.StackBaseY</c>, which is the same call the mesh matrix uses — the
-        /// box and the ghost have to agree, and deriving both from the pad is what keeps them
-        /// agreeing when an item's declared height is not its visual height.
+        /// Built from the level-0 pad of the same column and lifted by <c>BEUniversalDisplay.StackBaseY</c>, which is
+        /// the same call the mesh matrix uses — the box and the ghost have to agree, and deriving both from the pad is
+        /// what keeps them agreeing when an item's declared height is not its visual height.
         ///
-        /// The angle is the one the placement will inherit, not the player's pending one, for
-        /// the reason spelled out in TryResolveStackTarget.
+        /// The angle is the one the placement will inherit, not the player's pending one, for the reason spelled out in
+        /// TryResolveStackTarget.
         /// </summary>
         private void DrawStackFootprint(BEUniversalDisplay be, DisplaySlotId aimed, ItemSlot heldSlot,
                                         float lineWidth, RenderBoxDelegate renderBoxHandler, BlockSelection selection)
@@ -1162,30 +1209,30 @@ namespace UniversalDisplayLib
 
             // + SurfaceFacingDeg, exactly as the pad path's PreviewRotationDeg and TryPut
             if (PlacementGhostRenderer.AwaitingPlacement(be.Pos, target.Encoded, Environment.TickCount64)) return;
-            // both do. Leaving it off was the bug that put the box out of line with the item:
-            // the ghost looked right because BuildSlotMatrix adds the facing itself, so the
-            // outline was the only thing measuring an unturned footprint.
+            // both do. Leaving it off was the bug that put the box out of line with the item: the ghost looked right
+            // because BuildSlotMatrix adds the facing itself, so the outline was the only thing measuring an unturned
+            // footprint.
             Size3f itemSize = RotatedFootprint(dattr.Size, rotDeg + be.SurfaceFacingDeg(surface));
             Vec3f offset = GetCentreOffset(itemSize);
 
-            // Stored columns survive grid-resolution changes. Build directly from the
-            // slot coordinates, as the ghost does; a matching current pad is unnecessary.
+            // Stored columns survive grid-resolution changes. Build directly from the slot coordinates, as the ghost
+            // does; a matching current pad is unnecessary.
             Vec3f local = StackPreviewOrigin(surface, target);
 
             // No 1-voxel lift here, unlike the pad path: a stacked box is judged against the item below it, and the
             // voxel would read as the outline floating. Starting at 0 and lifting by StackBaseY puts the box where the
             // mesh goes.
-            Cuboidf preview = new Cuboidf(0f, 0f, 0f,
+            Cuboidf preview = be.PosedBox(new Cuboidf(0f, 0f, 0f,
                                           itemSize.Width / 16f,
                                           itemSize.Height / 16f,
                                           itemSize.Length / 16f)
                 .Translate(local)
-                // SlotRestY with the PENDING nudge, matching TryBuildGhost exactly — the
-                // target slot is empty, so there is nothing stored to read.
+                // SlotRestY with the PENDING nudge, matching TryBuildGhost exactly — the target slot is empty, so there
+                // is nothing stored to read.
                 .Translate(offset.X / 16f,
                            be.SlotRestY(target, surface, dattr, null,
                                         PlacementHeight.For(capi, capi.World.Player)) / 16f,
-                           offset.Z / 16f)
+                           offset.Z / 16f), surface)   // in an open drawer: where the drawer is (MovingSurfaces.cs)
                 .RotatedCopyRad(0f, be.MeshAngleRad, 0f, new Vec3d(0.5, 0.0, 0.5));
 
             // the ghost's own box at the level it would land on (same target and angle the ghost uses)
@@ -1197,28 +1244,25 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Whether to draw the footprint outline, per the `PlacementBox` setting:
-        /// 0 never, 1 only when the item will not fit, 2 always.
+        /// Whether to draw the footprint outline, per the `PlacementBox` setting: 0 never, 1 only when the item will
+        /// not fit, 2 always.
         ///
-        /// The ghost made the box arguably redundant — it shows the item where it will land
-        /// and reddens the same way — but the two do not say quite the same thing. The ghost
-        /// shows the ITEM; the box shows the FOOTPRINT, and those genuinely differ: seashells
-        /// declare a deliberately tight box so more fit along a sill, and the ruler is 12.8
-        /// wide but paper thin. Judging where the next item can go is the box's job.
+        /// The ghost made the box arguably redundant — it shows the item where it will land and reddens the same way —
+        /// but the two do not say quite the same thing. The ghost shows the ITEM; the box shows the FOOTPRINT, and
+        /// those genuinely differ: seashells declare a deliberately tight box so more fit along a sill, and the ruler
+        /// is 12.8 wide but paper thin. Judging where the next item can go is the box's job.
         ///
-        /// Hence a setting rather than a decision made for everyone, and hence mode 1 —
-        /// which shows the box exactly when it is telling you something, and gets out of the
-        /// way otherwise.
+        /// Hence a setting rather than a decision made for everyone, and hence mode 1 — which shows the box exactly
+        /// when it is telling you something, and gets out of the way otherwise.
         ///
-        /// **Never hidden while the ghost is off.** Turning both off would leave a bare pad
-        /// grid with no indication of what is about to happen anywhere, which is not a state
-        /// worth letting anyone configure themselves into by accident.
+        /// **Never hidden while the ghost is off.** Turning both off would leave a bare pad grid with no indication of
+        /// what is about to happen anywhere, which is not a state worth letting anyone configure themselves into by
+        /// accident.
         /// </summary>
         /// <summary>
-        /// Live override from the toggle key, for lining something up precisely without
-        /// going to the config and back. Client-side and deliberately not persisted: it is
-        /// a "show me while I do this" switch, not a preference — the preference is
-        /// `PlacementBox`, and this returns to it next session.
+        /// Live override from the toggle key, for lining something up precisely without going to the config and back.
+        /// Client-side and deliberately not persisted: it is a "show me while I do this" switch, not a preference — the
+        /// preference is `PlacementBox`, and this returns to it next session.
         /// </summary>
         public static bool ForceFootprintBox;
 
@@ -1227,8 +1271,8 @@ namespace UniversalDisplayLib
                          surface.VoxelPosition.Y / 16f,
                          (surface.VoxelPosition.Z + target.Z) / 16f);
 
-        // A guest item still belongs to the lower shelf. Delegate the whole rendering
-        // decision (including its pending flower/stack preview), not just its own box.
+        // A guest item still belongs to the lower shelf. Delegate the whole rendering decision (including its pending
+        // flower/stack preview), not just its own box.
         internal static bool RenderOwnerSelection(IWorldAccessor world, BlockSelection host,
                                                   BlockSelection owner, RenderBoxDelegate draw)
         {
@@ -1244,9 +1288,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Whether to outline an item already on the sill. Same toggle key overrides it, and
-        /// the same safety rule applies: never hidden while the ghost is off, since then
-        /// nothing at all would indicate what you are pointing at.
+        /// Whether to outline an item already on the sill. Same toggle key overrides it, and the same safety rule
+        /// applies: never hidden while the ghost is off, since then nothing at all would indicate what you are pointing
+        /// at.
         /// </summary>
         internal static bool ShouldDrawPlacedItemBox()
         {
@@ -1304,13 +1348,12 @@ namespace UniversalDisplayLib
 
         /// <summary>
         /// Whether an item of this ALREADY-ROTATED footprint can be placed centred on
-        /// <paramref name="loc"/>. Three independent gates, in the order they bite:
-        /// the item must fit wholly inside the surface from that centre, it must not
-        /// exceed the surface in any dimension at all, and it must not overlap something
-        /// already there.
+        /// <paramref name="loc"/>. Three independent gates, in the order they bite: the item must fit wholly inside the
+        /// surface from that centre, it must not exceed the surface in any dimension at all, and it must not overlap
+        /// something already there.
         ///
-        /// Extracted so the outline box and the ghost mesh cannot drift apart about what
-        /// "fits" means — they colour themselves from the same answer.
+        /// Extracted so the outline box and the ghost mesh cannot drift apart about what "fits" means — they colour
+        /// themselves from the same answer.
         /// </summary>
         public static bool FitsAt(BEUniversalDisplay be, DisplaySurface surface,
                                   DisplaySlotId loc, Size3f rotatedSize)
@@ -1331,20 +1374,19 @@ namespace UniversalDisplayLib
             string hit = be.GetCollidingSlotId(loc, new Cuboidf(rotatedSize));
             if (hit == null) return true;
 
-            // With overlap allowed the ghost must stop reddening for a placement that is now
-            // going to succeed — a preview that lies is worse than no preview, and this and
-            // TryPut have to agree about the SAME two conditions. Its own slot still counts as
-            // occupied, for the reason spelled out there.
+            // With overlap allowed the ghost must stop reddening for a placement that is now going to succeed — a
+            // preview that lies is worse than no preview, and this and TryPut have to agree about the SAME two
+            // conditions. Its own slot still counts as occupied, for the reason spelled out there.
             return ServerRules.ItemOverlapAllowed
                    && hit != loc.Encoded;
         }
 
         /// <summary>
-        /// Everything the placement ghost needs, resolved from what the player is aiming
-        /// at — or false when there is nothing to preview.
+        /// Everything the placement ghost needs, resolved from what the player is aiming at — or false when there is
+        /// nothing to preview.
         ///
-        /// Deliberately mirrors the early-outs of <see cref="RenderSelectionBoxes"/> so the
-        /// ghost appears exactly when the footprint box does and never on its own.
+        /// Deliberately mirrors the early-outs of <see cref="RenderSelectionBoxes"/> so the ghost appears exactly when
+        /// the footprint box does and never on its own.
         /// </summary>
         public bool TryGetGhost(BlockSelection blockSel, ItemSlot heldSlot,
                                 out BEUniversalDisplay be, out DisplaySlotId loc,
@@ -1356,8 +1398,8 @@ namespace UniversalDisplayLib
 
             be = BEUniversalDisplay.At(capi.World.BlockAccessor, blockSel.Position);
             if (be == null) return false;
-            // Native voxel indices are unrelated to the embedded display's pad list.
-            // Bare carved floors go through the ground source with an explicit target.
+            // Native voxel indices are unrelated to the embedded display's pad list. Bare carved floors go through the
+            // ground source with an explicit target.
             if (be.IsEmbedded && DisplaySlotId.Decode(blockSel.SelectionBoxId) == null) return false;
             return TryGetGhostOn(be, blockSel, heldSlot, out loc, out dattr, out rotDeg, out fits);
         }
@@ -1373,9 +1415,9 @@ namespace UniversalDisplayLib
             if (be == null || blockSel == null || heldSlot == null || heldSlot.Empty) return false;
             if (be.SuppressPlacement(heldSlot)) return false;
 
-            // Ground previews create a pad selection with an explicit ID. Real shelf
-            // selections may carry only an index; resolve those through the same owner
-            // lookup used for clicking so flowers get the same preview on both paths.
+            // Ground previews create a pad selection with an explicit ID. Real shelf selections may carry only an
+            // index; resolve those through the same owner lookup used for clicking so flowers get the same preview on
+            // both paths.
             loc = DisplaySlotId.Decode(be.AimedBoxId(blockSel));
             if (loc == null) return false;
 
@@ -1460,9 +1502,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Whether any frame box is actually produced, rather than whether the attribute
-        /// exists — a group declaring an empty <c>staticFrameBoxes</c> and no open/closed
-        /// pane box contributes nothing to aim at, same as no group at all.
+        /// Whether any frame box is actually produced, rather than whether the attribute exists — a group declaring an
+        /// empty <c>staticFrameBoxes</c> and no open/closed pane box contributes nothing to aim at, same as no group at
+        /// all.
         /// </summary>
         public bool HasAnyFrameBox
         {
@@ -1502,15 +1544,15 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The help's word for a click on this frame box: the pane's own <c>openLabel</c> / <c>closeLabel</c> (a lang key or
-        /// plain text - Lang.Get hands plain text back as it is) or "Open" / "Close", whichever the click will do now.
-        /// The whole-window box works every pane together - it opens if any is shut.
+        /// The help's word for a click on this frame box: the pane's own <c>openLabel</c> / <c>closeLabel</c> (a lang
+        /// key or plain text - Lang.Get hands plain text back as it is) or "Open" / "Close", whichever the click will
+        /// do now. The whole-window box works every pane together - it opens if any is shut.
         /// </summary>
         string ToggleLabel(IWorldAccessor world, BlockSelection selection, string boxId)
         {
             FrameBoxGroup[] groups = FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
             int pane = 0;
-            if (boxId != null && boxId.StartsWith("pane", StringComparison.Ordinal)) int.TryParse(boxId.Substring(4), out pane);
+            if (boxId != null && boxId.StartsWith("pane", StringComparison.Ordinal)) BEUniversalDisplay.PaneOfBoxId(boxId, out pane);
             else if (boxId != null && boxId.StartsWith("frame", StringComparison.Ordinal))
             {
                 int dash = boxId.IndexOf('-');
@@ -1577,7 +1619,8 @@ namespace UniversalDisplayLib
                         MouseButton = EnumMouseButton.Right
                     });
 
-                // the latch: Sprint + right-click (anything but the wrench) locks it shut - for players, wind and the rest (WindWindows.cs)
+                // the latch: Sprint + right-click (anything but the wrench) locks it shut - for players, wind and the
+                // rest (WindWindows.cs)
                 if (BEUniversalDisplay.At(world.BlockAccessor, selection.Position) is { CanLatch: true } latchable)
                 {
                     help = help.Append(new WorldInteraction
@@ -1600,10 +1643,9 @@ namespace UniversalDisplayLib
                 help = help.Append(new WorldInteraction
                 {
                     ActionLangCode = "universaldisplaylib:blockhelp-swap",
-                    // Must match the modifier BEUniversalDisplay actually reads for the swap
-                    // (controls.CtrlKey). These drifted apart once already — the help said
-                    // ctrl while the code took sprint-OR-ctrl, so which key worked depended
-                    // on the player's bindings and looked intermittent. Change both together.
+                    // Must match the modifier BEUniversalDisplay actually reads for the swap (controls.CtrlKey). These
+                    // drifted apart once already — the help said ctrl while the code took sprint-OR-ctrl, so which key
+                    // worked depended on the player's bindings and looked intermittent. Change both together.
                     HotKeyCode = "ctrl",
                     MouseButton = EnumMouseButton.Right,
                     Itemstacks = BlockBehaviorWrenchOrientable.wrenchItems

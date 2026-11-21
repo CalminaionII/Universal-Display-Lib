@@ -10,15 +10,17 @@ using Vintagestory.API.MathTools;
 namespace UniversalDisplayLib.Materials
 {
     /// <summary>
-    /// Material textures in the block atlas, readable from any thread. Inserting is GPU work and only
-    /// allowed on the main thread, but placed blocks are built on the tesselation thread - so a texture
-    /// not in the atlas yet is queued for the main thread and the waiting blocks are redrawn once it is
-    /// there. Normally nothing waits: every listed material is put in at LevelFinalize.
+    /// Material textures in the block atlas, readable from any thread. Inserting is GPU work and only allowed on the
+    /// main thread, but placed blocks are built on the tesselation thread - so a texture not in the atlas yet is queued
+    /// for the main thread and the waiting blocks are redrawn once it is there. Normally nothing waits: every listed
+    /// material is put in at LevelFinalize.
     /// </summary>
     public static class MaterialTextures
     {
         private static readonly ConcurrentDictionary<string, TextureAtlasPosition> Positions = new();
-        /// <summary>Textures whose file does not exist (a wood mod not installed) - the shape's own texture is used.</summary>
+        /// <summary>
+        /// Textures whose file does not exist (a wood mod not installed) - the shape's own texture is used.
+        /// </summary>
         private static readonly ConcurrentDictionary<string, bool> Missing = new();
         private static readonly ConcurrentDictionary<string, ConcurrentBag<BlockPos>> Waiting = new();
 
@@ -32,7 +34,9 @@ namespace UniversalDisplayLib.Materials
             Waiting.Clear();
         }
 
-        /// <summary>True once a texture (with overlays) is known not to exist - the caller uses the shape's own instead.</summary>
+        /// <summary>
+        /// True once a texture (with overlays) is known not to exist - the caller uses the shape's own instead.
+        /// </summary>
         public static bool IsMissing(string texture, IReadOnlyCollection<string> overlays) =>
             !string.IsNullOrEmpty(texture) && Missing.ContainsKey(KeyOf(texture, overlays));
 
@@ -42,8 +46,8 @@ namespace UniversalDisplayLib.Materials
         }
 
         /// <summary>
-        /// The atlas position of this texture (with overlays). False when the texture does not exist,
-        /// or - off the main thread - when it is not in the atlas yet: then it is queued and
+        /// The atlas position of this texture (with overlays). False when the texture does not exist, or - off the main
+        /// thread - when it is not in the atlas yet: then it is queued and
         /// <paramref name="redrawAt"/> is marked dirty once it is.
         /// </summary>
         public static bool TryGet(ICoreClientAPI capi, string texture, IReadOnlyCollection<string> overlays, BlockPos redrawAt, out TextureAtlasPosition position)
@@ -105,9 +109,9 @@ namespace UniversalDisplayLib.Materials
 
     /// <summary>
     /// The texture source for a block with the materials behaviour: each texture code the shape asks for gets its
-    /// material's texture (with any overlays), a fixed texture, or else what it had before (the block's
-    /// own / the shape's own). <see cref="Waiting"/> is true when a material texture was not in the
-    /// atlas yet - the mesh built with it must not be kept.
+    /// material's texture (with any overlays), a fixed texture, or else what it had before (the block's own / the
+    /// shape's own). <see cref="Waiting"/> is true when a material texture was not in the atlas yet - the mesh built
+    /// with it must not be kept.
     /// </summary>
     public sealed class MaterialTextureSource : ITexPositionSource
     {

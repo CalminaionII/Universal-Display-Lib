@@ -11,8 +11,8 @@ using Vintagestory.GameContent;
 
 namespace UniversalDisplayLib.OptionalDisplays;
 
-// One embedded inventory; independent surface IDs distinguish carved voxel floors.
-// Empty chiselled blocks have no display, mesh generation or ticking inventory.
+// One embedded inventory; independent surface IDs distinguish carved voxel floors. Empty chiselled blocks have no
+// display, mesh generation or ticking inventory.
 public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
 {
     public BEBehaviorChiselShelf(BlockEntity host) : base(host) { }
@@ -33,8 +33,8 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
         if (aim?.Position == null || aim.Face != BlockFacing.UP || aim.HitPosition == null) return false;
         var hit = aim.HitPosition;
         if (ChiselShelfSystem.EmbeddedAim(world, aim) != null) return false;
-        // At a block join, the carved space belongs to the microblock ABOVE.
-        // It can rest on an untouched full block; no shaved voxel layer is needed.
+        // At a block join, the carved space belongs to the microblock ABOVE. It can rest on an untouched full block; no
+        // shaved voxel layer is needed.
         if (double.IsFinite(hit.X) && double.IsFinite(hit.Y) && double.IsFinite(hit.Z)
             && hit.X >= 0 && hit.X < 1 && hit.Z >= 0 && hit.Z < 1 && Math.Abs(hit.Y - 1) < .0001
             && world.BlockAccessor.GetBlockEntity(aim.Position.UpCopy()) is BlockEntityMicroBlock upper)
@@ -216,7 +216,7 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
     {
         pending = (tree.GetTreeAttribute("chiseledBlockDisplay") ?? tree.GetTreeAttribute("ugsShelf"))?.Clone();
         if (Api == null) return;
-        if (Display != null) Display.FromTreeAttributes(pending ?? new TreeAttribute(), world);
+        if (Display != null) Display.LoadEmbedded(pending ?? new TreeAttribute(), world);
         else if (pending != null) Ensure();
         pending = null;
     }

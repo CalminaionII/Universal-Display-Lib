@@ -105,7 +105,9 @@ namespace UniversalDisplayLib
             _ => bobSeconds
         };
 
-        /// <summary>IntMode off and an explicit step per field, as Taxidermy's window and the transform editor do.</summary>
+        /// <summary>
+        /// IntMode off and an explicit step per field, as Taxidermy's window and the transform editor do.
+        /// </summary>
         private void Set(string key, float value, float step)
         {
             var el = SingleComposer?.GetNumberInput(key);

@@ -20,8 +20,8 @@ namespace UniversalDisplayLib.Reach
         public Cuboidf[] Fixed { get; private init; } = Array.Empty<Cuboidf>();
 
         /// <summary>
-        /// Every part in no leaf and no Static group - the casing, the sill - gets collision
-        /// and an unoutlined selection blocker. It stops movement and aiming through, with no click action.
+        /// Every part in no leaf and no Static group - the casing, the sill - gets collision and an unoutlined
+        /// selection blocker. It stops movement and aiming through, with no click action.
         /// </summary>
         public Cuboidf[] Solid { get; private init; } = Array.Empty<Cuboidf>();
         public Cuboidf[] Shut { get; private init; } = Array.Empty<Cuboidf>();
@@ -35,33 +35,75 @@ namespace UniversalDisplayLib.Reach
         public Cuboidf[][] Sweep { get; private init; } = Array.Empty<Cuboidf[]>();
 
         /// <summary>
-        /// Per pane, where it really is when open: the leaf's parts, each its own box, at the end of its open animation - also
-        /// for a pane whose box stays shut (boxStaysShut: an edge awning reaches into the block in front with no box there).
-        /// For the check before something ELSE shuts where it is (BEUniversalDisplay.OpenNeighbourInTheWay).
+        /// Per pane, where it really is when open: the leaf's parts, each its own box, at the end of its open animation
+        /// - also for a pane whose box stays shut (boxStaysShut: an edge awning reaches into the block in front with no
+        /// box there). For the check before something ELSE shuts where it is
+        /// (BEUniversalDisplay.OpenNeighbourInTheWay).
         /// </summary>
         public Cuboidf[][] OpenParts { get; private init; } = Array.Empty<Cuboidf[]>();
+
+        /// <summary>
+        /// Per pane, each of its parts with the names of itself and the elements it sits in, shut (as in the file) -
+        /// for outlineParts.
+        /// </summary>
+        public (string[] chain, Cuboidf box)[][] ShutNamed { get; private init; } = Array.Empty<(string[], Cuboidf)[]>();
+
+        /// <summary>
+        /// Per pane, each of its parts with its names, at the end of its open animation - for outlineParts.
+        /// </summary>
+        public (string[] chain, Cuboidf box)[][] OpenNamed { get; private init; } = Array.Empty<(string[], Cuboidf)[]>();
 
         const int SweepSteps = 12;
 
         static readonly Dictionary<string, PaneBoxes> Cache = new();
 
-        /// <summary>The boxes for a block whose shape is <paramref name="shape"/> (psurface markers already in its ignore list) and whose panes open with these animations.</summary>
-        public static PaneBoxes For(ICoreAPI api, CompositeShape shape, string[] animOpen)
+        /// <summary>
+        /// The boxes for a block whose shape is <paramref name="shape"/> (psurface markers already in its ignore list)
+        /// and whose panes open with these animations. <paramref name="state"/>: which panes are open now (null = all
+        /// shut) - it only matters when one pane's part sits inside another's (a lid on a drawer): each pane is then
+        /// measured with the panes it sits in where they are now. Windows have no such nesting, so for them it changes
+        /// nothing.
+        /// </summary>
+        public static PaneBoxes For(ICoreAPI api, CompositeShape shape, string[] animOpen, bool[] state = null)
         {
             if (shape?.Base == null) return null;
             AssetLocation loc = shape.Base.Clone().WithPathPrefixOnce("shapes/").WithPathAppendixOnce(".json");
-            string key = loc + "|" + string.Join(",", shape.IgnoreElements ?? Array.Empty<string>()) + "|" + string.Join(",", animOpen);
+            string mask = state == null ? "" : new string(state.Select(b => b ? '1' : '0').ToArray());
+            string key = loc + "|" + string.Join(",", shape.IgnoreElements ?? Array.Empty<string>()) + "|" + string.Join(",", animOpen) + "|" + mask;
             lock (Cache)
             {
                 if (Cache.TryGetValue(key, out var cached)) return cached;
                 Shape model = Shape.TryGet(api, loc);
-                PaneBoxes made = model == null ? null : Measure(model, animOpen, shape.IgnoreElements);
+                PaneBoxes made = model == null ? null : Measure(model, animOpen, shape.IgnoreElements, state);
                 Cache[key] = made;
                 return made;
             }
         }
 
-        static PaneBoxes Measure(Shape model, string[] animOpen, string[] ignore)
+        static readonly Dictionary<string, int> FramesCache = new();
+
+        /// <summary>
+        /// How many frames the model's animation with this code runs (its quantityframes, else its last keyframe + 1);
+        /// 0 if not found.
+        /// </summary>
+        public static int AnimationFrames(ICoreAPI api, CompositeShape shape, string code)
+        {
+            if (shape?.Base == null || string.IsNullOrEmpty(code)) return 0;
+            AssetLocation loc = shape.Base.Clone().WithPathPrefixOnce("shapes/").WithPathAppendixOnce(".json");
+            string key = loc + "|" + code;
+            lock (FramesCache)
+            {
+                if (FramesCache.TryGetValue(key, out int known)) return known;
+                Animation anim = Find(Shape.TryGet(api, loc), code);
+                int frames = anim == null ? 0
+                    : anim.QuantityFrames > 0 ? anim.QuantityFrames
+                    : (int)anim.KeyFrames.Where(k => k != null).Select(k => (double)k.Frame).DefaultIfEmpty(0).Max() + 1;
+                FramesCache[key] = frames;
+                return frames;
+            }
+        }
+
+        static PaneBoxes Measure(Shape model, string[] animOpen, string[] ignore, bool[] state = null)
         {
             var skip = new HashSet<string>(ignore ?? Array.Empty<string>());
             var still = Parts(model, (Animation)null, skip);
@@ -70,23 +112,62 @@ namespace UniversalDisplayLib.Reach
             var shut = new Cuboidf[animOpen.Length];
             var sweep = new Cuboidf[animOpen.Length][];
             var openParts = new Cuboidf[animOpen.Length][];
+            var shutNamed = new (string[], Cuboidf)[animOpen.Length][];
+            var openNamed = new (string[], Cuboidf)[animOpen.Length][];
+            var anims = new Animation[animOpen.Length];
+            var ends = new Dictionary<string, double[]>[animOpen.Length];
             for (int i = 0; i < animOpen.Length; i++)
             {
-                Animation anim = Find(model, animOpen[i]);
-                moving[i] = Moved(anim);
+                anims[i] = Find(model, animOpen[i]);
+                moving[i] = Moved(anims[i]);
+                ends[i] = PoseAtEnd(anims[i]);
+            }
+
+            // the other panes where they are now (open ones at the end of their open animation), and this one as given
+            Dictionary<string, double[]> PoseWith(int pane, Dictionary<string, double[]> own)
+            {
+                var pose = new Dictionary<string, double[]>();
+                for (int j = 0; j < animOpen.Length; j++)
+                    if (j != pane && state != null && j < state.Length && state[j])
+                        foreach (var kv in ends[j]) pose[kv.Key] = kv.Value;
+                if (own != null) foreach (var kv in own) pose[kv.Key] = kv.Value;
+                return pose;
+            }
+
+            // a part belongs to the pane(s) moving the INNERMOST moved element it sits in: a lid on a drawer is the
+            // lid's, not the drawer's as well. With no nesting (every window) that is exactly "any element it sits in".
+            bool Owns(int pane, string[] chain)
+            {
+                for (int c = chain.Length - 1; c >= 0; c--)
+                {
+                    bool movedHere = false;
+                    for (int j = 0; j < moving.Length && !movedHere; j++) movedHere = moving[j].Contains(chain[c]);
+                    if (movedHere) return moving[pane].Contains(chain[c]);
+                }
+                return false;
+            }
+
+            for (int i = 0; i < animOpen.Length; i++)
+            {
+                Animation anim = anims[i];
                 sweep[i] = Array.Empty<Cuboidf>();
                 openParts[i] = Array.Empty<Cuboidf>();
+                shutNamed[i] = Array.Empty<(string[], Cuboidf)>();
+                openNamed[i] = Array.Empty<(string[], Cuboidf)>();
                 if (moving[i].Count == 0) continue;
-                HashSet<string> roots = moving[i];
-                shut[i] = Bounds(still.Where(p => p.chain.Any(roots.Contains)));
-                var openLeaf = Parts(model, anim, skip).Where(p => p.chain.Any(roots.Contains)).ToList();
+                int pane = i;
+                var shutLeaf = Parts(model, PoseWith(pane, null), skip).Where(p => Owns(pane, p.chain)).ToList();
+                shut[i] = Bounds(shutLeaf);
+                var openLeaf = Parts(model, PoseWith(pane, ends[pane]), skip).Where(p => Owns(pane, p.chain)).ToList();
                 open[i] = Bounds(openLeaf);
                 openParts[i] = openLeaf.Select(p => Bounds(new[] { p })).Where(b => b != null).ToArray();
+                shutNamed[i] = shutLeaf.Select(p => (p.chain, Bounds(new[] { p }))).Where(p => p.Item2 != null).ToArray();
+                openNamed[i] = openLeaf.Select(p => (p.chain, Bounds(new[] { p }))).Where(p => p.Item2 != null).ToArray();
 
                 double last = anim.KeyFrames.Where(k => k != null).Select(k => (double)k.Frame).DefaultIfEmpty(0).Max();
                 var path = new List<Cuboidf>();
                 for (int s = 1; s <= SweepSteps; s++)
-                    foreach (var part in Parts(model, PoseAt(anim, last * s / SweepSteps), skip).Where(p => p.chain.Any(roots.Contains)))
+                    foreach (var part in Parts(model, PoseWith(pane, PoseAt(anim, last * s / SweepSteps)), skip).Where(p => Owns(pane, p.chain)))
                         path.Add(Bounds(new[] { part }));
                 sweep[i] = path.Where(b => b != null).ToArray();
             }
@@ -101,18 +182,26 @@ namespace UniversalDisplayLib.Reach
                 Shut = shut,
                 Open = open,
                 Sweep = sweep,
-                OpenParts = openParts
+                OpenParts = openParts,
+                ShutNamed = shutNamed,
+                OpenNamed = openNamed
             };
         }
 
-        /// <summary>The model's animation with this code (or, with no code, this name in lower case), or null.</summary>
+        /// <summary>
+        /// The model's animation with this code (or, with no code, this name in lower case), or null.
+        /// </summary>
         static Animation Find(Shape model, string code)
         {
-            if (string.IsNullOrEmpty(code) || model.Animations == null) return null;
+            // a shape that failed to load (null) has no animations - it must not throw on the server, where a pane
+            // click runs (it kicked the player)
+            if (string.IsNullOrEmpty(code) || model?.Animations == null) return null;
             return model.Animations.FirstOrDefault(a => a != null && string.Equals(a.Code ?? a.Name?.ToLowerInvariant(), code, StringComparison.OrdinalIgnoreCase));
         }
 
-        /// <summary>The elements an animation turns or moves in any keyframe - with everything inside them, they are its leaf.</summary>
+        /// <summary>
+        /// The elements an animation turns or moves in any keyframe - with everything inside them, they are its leaf.
+        /// </summary>
         static HashSet<string> Moved(Animation anim)
         {
             var names = new HashSet<string>();
@@ -129,7 +218,9 @@ namespace UniversalDisplayLib.Reach
             return names;
         }
 
-        /// <summary>Each element's turn and move at the animation's LAST keyframe: rotX, rotY, rotZ, offX, offY, offZ.</summary>
+        /// <summary>
+        /// Each element's turn and move at the animation's LAST keyframe: rotX, rotY, rotZ, offX, offY, offZ.
+        /// </summary>
         static Dictionary<string, double[]> PoseAtEnd(Animation anim)
         {
             var pose = new Dictionary<string, double[]>();
@@ -144,8 +235,9 @@ namespace UniversalDisplayLib.Reach
         }
 
         /// <summary>
-        /// Each element's turn and move part way through the animation: straight lines between that element's own keyframes
-        /// (the game blends keyframes the same way); before its first keyframe it starts from rest at frame 0.
+        /// Each element's turn and move part way through the animation: straight lines between that element's own
+        /// keyframes (the game blends keyframes the same way); before its first keyframe it starts from rest at frame
+        /// 0.
         /// </summary>
         static Dictionary<string, double[]> PoseAt(Animation anim, double frame)
         {
@@ -179,7 +271,9 @@ namespace UniversalDisplayLib.Reach
             return pose;
         }
 
-        /// <summary>Every sized element's upright box (blocks), with the names of itself and every element it sits inside.</summary>
+        /// <summary>
+        /// Every sized element's upright box (blocks), with the names of itself and every element it sits inside.
+        /// </summary>
         static List<(string[] chain, double[] box)> Parts(Shape model, Animation anim, HashSet<string> skip) =>
             Parts(model, PoseAtEnd(anim), skip);
 
@@ -190,8 +284,8 @@ namespace UniversalDisplayLib.Reach
             return parts;
         }
 
-        // As the game places an element (as the kit's AutoBoxesMeasure), plus the animation's turn and move:
-        // T(origin) * Rx * Ry * Rz * S * T(from + move - origin); a child's matrix is its parent's times its own.
+        // As the game places an element (as the kit's AutoBoxesMeasure), plus the animation's turn and move: T(origin)
+        // * Rx * Ry * Rz * S * T(from + move - origin); a child's matrix is its parent's times its own.
         static void Walk(ShapeElement e, double[,] parent, string[] chain, Dictionary<string, double[]> pose, HashSet<string> skip, List<(string[], double[])> parts)
         {
             if (e == null || (e.Name != null && skip.Contains(e.Name))) return;
@@ -255,7 +349,9 @@ namespace UniversalDisplayLib.Reach
             return order.Select(g => Bounds(groups[g])).Where(b => b != null).ToArray();
         }
 
-        /// <summary>The boxes, less any that sit wholly inside another (a frame's corner block inside its edge).</summary>
+        /// <summary>
+        /// The boxes, less any that sit wholly inside another (a frame's corner block inside its edge).
+        /// </summary>
         static Cuboidf[] Distinct(IEnumerable<Cuboidf> boxes)
         {
             const float eps = 1e-4f;
@@ -303,6 +399,99 @@ namespace UniversalDisplayLib.Reach
                 }
             }
             return list.ToArray();
+        }
+
+        // ── Surfaces on moving parts (MovingSurfaces.cs) ──────────────────────────────
+
+        /// <summary>
+        /// A psurface element inside other elements (<paramref name="path"/>: the elements from the top level down, the
+        /// psurface last). Gives where it is at rest, in voxels in the block's own frame; which pane's open animation
+        /// moves it (-1: none - a nested surface that stays put); and how it moves from rest to fully open (the open
+        /// animation's last keyframe), as a column-major matrix in blocks (Matrixf's layout; null when it does not
+        /// move). False when it is turned at rest - a tilted surface is not supported.
+        /// </summary>
+        public static bool NestedSurface(Shape model, ShapeElement[] path, string[] animOpen,
+                                         out float[] restFrom, out float[] restTo, out int pane, out float[] openPose)
+        {
+            restFrom = restTo = openPose = null;
+            pane = -1;
+            var none = new Dictionary<string, double[]>();
+            double[,] rest = ChainMatrix(path, none);
+
+            // turned at rest: the 3x3 part is not a plain scale
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+                if (i != j && Math.Abs(rest[i, j]) > 1e-4) return false;
+
+            ShapeElement me = path[^1];
+            double sx = ((me.To?[0] ?? 0) - (me.From?[0] ?? 0)) / 16, sy = ((me.To?[1] ?? 0) - (me.From?[1] ?? 0)) / 16, sz = ((me.To?[2] ?? 0) - (me.From?[2] ?? 0)) / 16;
+            double[] lo = { double.MaxValue, double.MaxValue, double.MaxValue }, hi = { double.MinValue, double.MinValue, double.MinValue };
+            foreach (double dx in new[] { 0, sx }) foreach (double dy in new[] { 0, sy }) foreach (double dz in new[] { 0, sz })
+                for (int i = 0; i < 3; i++)
+                {
+                    double v = rest[i, 0] * dx + rest[i, 1] * dy + rest[i, 2] * dz + rest[i, 3];
+                    lo[i] = Math.Min(lo[i], v); hi[i] = Math.Max(hi[i], v);
+                }
+            restFrom = new[] { (float)(lo[0] * 16), (float)(lo[1] * 16), (float)(lo[2] * 16) };
+            restTo = new[] { (float)(hi[0] * 16), (float)(hi[1] * 16), (float)(hi[2] * 16) };
+
+            var names = new HashSet<string>(path.Select(e => e.Name ?? ""));
+            for (int i = 0; i < (animOpen?.Length ?? 0); i++)
+            {
+                Animation anim = Find(model, animOpen[i]);
+                if (anim == null || !Moved(anim).Overlaps(names)) continue;
+                pane = i;
+                double[,] open = ChainMatrix(path, PoseAtEnd(anim));
+                double[,] move = Mul(open, Invert(rest));
+                openPose = new float[16];
+                for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) openPose[c * 4 + r] = (float)move[r, c];
+                break;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The path's elements placed one inside the next, as Walk places them, with the animation's turn and move.
+        /// </summary>
+        static double[,] ChainMatrix(ShapeElement[] path, Dictionary<string, double[]> pose)
+        {
+            var m = Ident();
+            foreach (ShapeElement e in path)
+            {
+                double[] o = (e.RotationOrigin ?? new double[3]).Select(v => v / 16).ToArray();
+                double[] f = (e.From ?? new double[3]).Select(v => v / 16).ToArray();
+                double[] p = pose.TryGetValue(e.Name ?? "", out var q) ? q : new double[6];
+                m = Mul(m, Trans(o[0], o[1], o[2]));
+                m = Mul(m, Rot('x', e.RotationX + p[0]));
+                m = Mul(m, Rot('y', e.RotationY + p[1]));
+                m = Mul(m, Rot('z', e.RotationZ + p[2]));
+                m = Mul(m, Scale(e.ScaleX, e.ScaleY, e.ScaleZ));
+                m = Mul(m, Trans(f[0] + p[3] / 16 - o[0], f[1] + p[4] / 16 - o[1], f[2] + p[5] / 16 - o[2]));
+            }
+            return m;
+        }
+
+        /// <summary>A 4x4 inverse (Gauss-Jordan); the identity if it cannot be inverted.</summary>
+        static double[,] Invert(double[,] a)
+        {
+            var m = (double[,])a.Clone();
+            var r = Ident();
+            for (int c = 0; c < 4; c++)
+            {
+                int best = c;
+                for (int i = c + 1; i < 4; i++) if (Math.Abs(m[i, c]) > Math.Abs(m[best, c])) best = i;
+                if (Math.Abs(m[best, c]) < 1e-12) return Ident();
+                for (int j = 0; j < 4; j++) { (m[c, j], m[best, j]) = (m[best, j], m[c, j]); (r[c, j], r[best, j]) = (r[best, j], r[c, j]); }
+                double d = m[c, c];
+                for (int j = 0; j < 4; j++) { m[c, j] /= d; r[c, j] /= d; }
+                for (int i = 0; i < 4; i++)
+                {
+                    if (i == c) continue;
+                    double k = m[i, c];
+                    if (k == 0) continue;
+                    for (int j = 0; j < 4; j++) { m[i, j] -= k * m[c, j]; r[i, j] -= k * r[c, j]; }
+                }
+            }
+            return r;
         }
 
         static double[,] Ident() => new double[,] { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 } };

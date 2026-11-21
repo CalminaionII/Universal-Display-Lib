@@ -16,13 +16,14 @@ using Vintagestory.GameContent;
 namespace UniversalDisplayLib.Materials
 {
     /// <summary>
-    /// The materials behaviour (KitSettings.BehaviorName) on an ITEM - one item code whose material is in its attributes, like
-    /// Window Display's glass panes. The item version of <see cref="BlockBehaviorMaterials"/>: the stack's <c>types</c> tree
-    /// picks the materials, and the item is drawn in them in the hand, in slots, on shelves / sills / display cases
-    /// (IContainedMeshSource) and in a ground-storage pile (<see cref="GroundPileMaterialsPatch"/>), and named from them.
-    /// <code>{ "name": "MyModMaterials", "properties": {
+    /// The materials behaviour (KitSettings.BehaviorName) on an ITEM - one item code whose material is in its
+    /// attributes, like Window Display's glass panes. The item version of <see cref="BlockBehaviorMaterials"/>: the
+    /// stack's <c>types</c> tree picks the materials, and the item is drawn in them in the hand, in slots, on shelves /
+    /// sills / display cases (IContainedMeshSource) and in a ground-storage pile (<see
+    /// cref="GroundPileMaterialsPatch"/>), and named from them. <code>{ "name": "MyModMaterials", "properties": {
     ///     "slots": { "glass": { "glass": "pane" } }, "name": "mymod:glasspane-name" } }</code>
-    /// <c>name</c> is a lang key with {0}, {1}... = the material names in <c>describe</c> order (default: the slots' kinds).
+    /// <c>name</c> is a lang key with {0}, {1}... = the material names in <c>describe</c> order (default: the slots'
+    /// kinds).
     /// </summary>
     public sealed class CollectibleBehaviorMaterials : CollectibleBehavior, IContainedMeshSource
     {
@@ -36,7 +37,10 @@ namespace UniversalDisplayLib.Materials
         public ShowRule CreativeShow { get; private set; } = new();
         public ShowRule HandbookShow { get; private set; } = new();
         public Dictionary<string, string[]> ShowMaterials { get; private set; }
-        /// <summary>Whether the item asks for its creative list to be made from the materials (it has <c>creative</c> or <c>handbook</c>).</summary>
+        /// <summary>
+        /// Whether the item asks for its creative list to be made from the materials (it has <c>creative</c> or
+        /// <c>handbook</c>).
+        /// </summary>
         public bool ShowSet { get; private set; }
 
         private static readonly ConcurrentDictionary<string, MeshData> meshes = new();
@@ -104,7 +108,10 @@ namespace UniversalDisplayLib.Materials
             return Fixed.TryGetValue(textureCode, out var f) ? f : null;
         }
 
-        /// <summary>Any thread: the block-atlas position for a shape texture code, queued for the main thread if it is not in yet.</summary>
+        /// <summary>
+        /// Any thread: the block-atlas position for a shape texture code, queued for the main thread if it is not in
+        /// yet.
+        /// </summary>
         public TextureAtlasPosition PositionFor(ICoreClientAPI capi, IReadOnlyDictionary<string, string> types, string textureCode, BlockPos redrawAt)
         {
             var texture = TextureFor(types, textureCode);
@@ -125,7 +132,10 @@ namespace UniversalDisplayLib.Materials
 
         // ---------- drawing ----------
 
-        /// <summary>The item's shape in these materials, block atlas. Null if a texture is not in the atlas yet (off the main thread).</summary>
+        /// <summary>
+        /// The item's shape in these materials, block atlas. Null if a texture is not in the atlas yet (off the main
+        /// thread).
+        /// </summary>
         private MeshData MeshFor(ICoreClientAPI capi, ItemStack stack, BlockPos redrawAt)
         {
             string key = collObj.Id + "|" + KeyOf(stack);
@@ -171,7 +181,9 @@ namespace UniversalDisplayLib.Materials
 
         public string GetMeshCacheKey(ItemSlot slot) => collObj.Code + "|" + KeyOf(slot?.Itemstack);
 
-        /// <summary>Materials first, then the item's own textures and the shape's own - all from the block atlas.</summary>
+        /// <summary>
+        /// Materials first, then the item's own textures and the shape's own - all from the block atlas.
+        /// </summary>
         private sealed class ItemTextures : ITexPositionSource
         {
             private readonly ICoreClientAPI capi;
@@ -209,15 +221,16 @@ namespace UniversalDisplayLib.Materials
     }
 
     /// <summary>
-    /// A ground-storage PILE of an item with materials is drawn in them. Vanilla's stacking pile takes its textures from the
-    /// collectible's code (GroundStorable stackingTextures, placeholders filled from the variant - vssurvivalmod
-    /// BlockEntityGroundStorage indexer), so one code would draw every pile in one glass. A postfix on that indexer: when the
-    /// pile's item has <see cref="CollectibleBehaviorMaterials"/>, the shape texture code gets the material's texture. The
-    /// pile's mesh is cached under the item's own GetMeshCacheKey (it is the IContainedMeshSource), so each material gets
-    /// its own pile mesh. Client only - applied by MaterialsSystem.StartClientSide; only for this mod's items.
+    /// A ground-storage PILE of an item with materials is drawn in them. Vanilla's stacking pile takes its textures
+    /// from the collectible's code (GroundStorable stackingTextures, placeholders filled from the variant -
+    /// vssurvivalmod BlockEntityGroundStorage indexer), so one code would draw every pile in one glass. A postfix on
+    /// that indexer: when the pile's item has <see cref="CollectibleBehaviorMaterials"/>, the shape texture code gets
+    /// the material's texture. The pile's mesh is cached under the item's own GetMeshCacheKey (it is the
+    /// IContainedMeshSource), so each material gets its own pile mesh. Client only - applied by
+    /// MaterialsSystem.StartClientSide; only for this mod's items.
     /// </summary>
-    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise apply
-    // the kit's patches a second time. The kit applies each one by name (see the Apply methods).
+    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise
+    // apply the kit's patches a second time. The kit applies each one by name (see the Apply methods).
     public static class GroundPileMaterialsPatch
     {
         internal static MethodBase TargetMethod() => AccessTools.Method(typeof(BlockEntityGroundStorage), "get_Item", new[] { typeof(string) });

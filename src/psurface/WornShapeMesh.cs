@@ -53,7 +53,10 @@ namespace UniversalDisplayLib
             logged.Clear();
         }
 
-        /// <summary>Both sides: whether this item's display look comes from its worn shape. Plain interfaces and attributes - safe on the server.</summary>
+        /// <summary>
+        /// Both sides: whether this item's display look comes from its worn shape. Plain interfaces and attributes -
+        /// safe on the server.
+        /// </summary>
         public static bool Applies(CollectibleObject c)
         {
             if (c?.Code == null || c is not IWearableShapeSupplier) return false;
@@ -62,9 +65,10 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Both sides: which LOOK this stack has - a stable hash of its attributes (pouches and the like live there), or null
-        /// for items that do not come here. Part of the mesh key and the measured-size key, so a backpack with pouches and
-        /// one without each get their own model and footprint. Freshness and temperature tick all the time and are left out.
+        /// Both sides: which LOOK this stack has - a stable hash of its attributes (pouches and the like live there),
+        /// or null for items that do not come here. Part of the mesh key and the measured-size key, so a backpack with
+        /// pouches and one without each get their own model and footprint. Freshness and temperature tick all the time
+        /// and are left out.
         /// </summary>
         public static string LookKey(ItemStack stack)
         {
@@ -103,7 +107,10 @@ namespace UniversalDisplayLib
             return h;
         }
 
-        /// <summary>Client: "worn:<look>" once built, with "|wait" while it is not - for the display's and the ghost's mesh keys.</summary>
+        /// <summary>
+        /// Client: "worn:<look>" once built, with "|wait" while it is not - for the display's and the ghost's mesh
+        /// keys.
+        /// </summary>
         public static string MeshKeyPart(ItemStack stack)
         {
             string look = LookKey(stack);
@@ -113,9 +120,10 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Client, any thread: the worn-shape mesh (a copy, ours to transform), or null with <paramref name="pending"/> set
-        /// while it is being built - the build is queued on the main thread and the window at <paramref name="pos"/> redrawn
-        /// when it is done. Null and not pending: it could not be built, the plain model is the look.
+        /// Client, any thread: the worn-shape mesh (a copy, ours to transform), or null with <paramref name="pending"/>
+        /// set while it is being built - the build is queued on the main thread and the window at <paramref
+        /// name="pos"/> redrawn when it is done. Null and not pending: it could not be built, the plain model is the
+        /// look.
         /// </summary>
         public static MeshData TryGet(ICoreClientAPI capi, ItemStack stack, BlockPos pos, out bool pending)
         {
@@ -154,7 +162,10 @@ namespace UniversalDisplayLib
             return null;
         }
 
-        /// <summary>Main thread: the stack's worn shape on the wearer's skeleton, the wearer's own faces removed, moved onto the plain model's spot.</summary>
+        /// <summary>
+        /// Main thread: the stack's worn shape on the wearer's skeleton, the wearer's own faces removed, moved onto the
+        /// plain model's spot.
+        /// </summary>
         static MeshData Build(ICoreClientAPI capi, ItemStack stack)
         {
             IAttachableToEntity iatta = IAttachableToEntity.FromCollectible(stack.Collectible);
@@ -242,7 +253,9 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>The textures addGearToShape collected (already in the block atlas), by the gear's own codes.</summary>
+        /// <summary>
+        /// The textures addGearToShape collected (already in the block atlas), by the gear's own codes.
+        /// </summary>
         sealed class Textures : ITexPositionSource
         {
             readonly ICoreClientAPI capi;

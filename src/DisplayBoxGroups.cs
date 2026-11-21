@@ -2,8 +2,8 @@ using Vintagestory.API.MathTools;
 
 namespace UniversalDisplayLib
 {
-    // Shared by the psurface path. Lifted out of the legacy block entity so that
-    // file can be excluded from the build without taking these with it.
+    // Shared by the psurface path. Lifted out of the legacy block entity so that file can be excluded from the build
+    // without taking these with it.
     public class FrameBoxGroup
     {
         public string AnimOpen { get; set; }
@@ -24,20 +24,23 @@ namespace UniversalDisplayLib
         public string OpenSound { get; set; }
         public string CloseSound { get; set; }
 
-        /// <summary>This pane's animation speed, times the player's own setting - a heavy door slower (0.5), a drawer quicker (2). Default 1.</summary>
+        /// <summary>
+        /// This pane's animation speed, times the player's own setting - a heavy door slower (0.5), a drawer quicker
+        /// (2). Default 1.
+        /// </summary>
         public float AnimSpeed { get; set; } = 1f;
 
         /// <summary>Seconds after it is opened that the pane shuts by itself (0, the default: never). It waits while
         /// something open is in its way, and an open pane found when the world loads gets the same time.</summary>
         public float AutoCloseSeconds { get; set; }
 
-        /// <summary>The block info's words for its state - a lang key or plain text, such as "Pulled out" / "Pushed in".
-        /// Unset: "Open" / "Closed".</summary>
+        /// <summary>The block info's words for its state - a lang key or plain text, such as "Pulled out" / "Pushed
+        /// in". Unset: "Open" / "Closed".</summary>
         public string OpenState { get; set; }
         public string ClosedState { get; set; }
 
-        /// <summary>Whether strong wind can blow this pane open and bang it shut (WindWindows). Unset: worked out from the
-        /// model - a pane that swings out of the wall can, one that slides cannot.</summary>
+        /// <summary>Whether strong wind can blow this pane open and bang it shut (WindWindows). Unset: worked out from
+        /// the model - a pane that swings out of the wall can, one that slides cannot.</summary>
         public bool? WindBlown { get; set; }
         /// <summary>
         /// Whether this pane group SEALS THE ROOM when shut, and therefore whether toggling it swaps the block to its
@@ -61,6 +64,28 @@ namespace UniversalDisplayLib
         /// check before opening still uses the real swing (HasRoomToOpen).
         /// </summary>
         public bool BoxStaysShut { get; set; }
+
+        /// <summary>
+        /// The pieces of this pane (element names; everything inside them counts too) that get the outline and the
+        /// click - a drawer's front and handle. Each name is its own box (two handles: name both). Its other pieces (a
+        /// drawer's sides, back and floor) stay solid and stop aiming through, with no outline and no click. Unset: the
+        /// whole pane is one outlined box, as before.
+        /// </summary>
+        public string[] OutlineParts { get; set; }
+
+        /// <summary>
+        /// The pane (its index in frameBoxGroups) that must be OPEN before this one can open - a lid that only comes
+        /// off once its drawer is out. While that pane is shut this one has no outline and no click. Shutting that pane
+        /// shuts this one first, then that one once this one has finished. -1 (the default): no such rule.
+        /// </summary>
+        public int NeedsOpen { get; set; } = -1;
+
+        /// <summary>
+        /// The surfaces (their psurface numbers) this pane closes off while it is shut - a lid: nothing is placed in or
+        /// taken out until the lid is off. Unset: the pane covers nothing.
+        /// </summary>
+        public int[] CoversSurfaces { get; set; }
+
         public Cuboidf ClosedFrameBox { get; set; }
         public Cuboidf OpenFrameBox { get; set; }
         public Cuboidf[] StaticFrameBoxes { get; set; }

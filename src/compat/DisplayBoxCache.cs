@@ -3,8 +3,8 @@ using Vintagestory.API.MathTools;
 
 namespace UniversalDisplayLib;
 
-// Keep one immutable result per cell. Siding also caches by array identity, so a new
-// array on every raycast forces it to copy all the placement pads again.
+// Keep one immutable result per cell. Siding also caches by array identity, so a new array on every raycast forces it
+// to copy all the placement pads again.
 internal sealed class DisplayBoxCache
 {
     readonly object gate = new();

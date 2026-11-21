@@ -9,25 +9,29 @@ namespace UniversalDisplayLib;   // CHANGE: the namespace your own code files us
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // AUTO BOXES - a block bigger than one block, clickable and solid in every block it reaches.
 //
-// The game only tests a block's box where your line of sight passes through that block's own
-// space, so the part of a big block that reaches into the next space is drawn but cannot be
-// clicked or bumped into. Auto Boxes puts an invisible FILLER block in every EMPTY space the box
-// reaches; the filler shows the whole outline, is solid there, and passes the click, the break,
-// the name, the info and the help on to the block it belongs to. A space that already holds
-// something is left alone.
+// The game only tests a block's box where your line of sight passes through that block's own space, so the part of a
+// big block that reaches into the next space is drawn but cannot be clicked or bumped into. Auto Boxes puts an
+// invisible FILLER block in every EMPTY space the box reaches; the filler shows the whole outline, is solid there, and
+// passes the click, the break, the name, the info and the help on to the block it belongs to. A space that already
+// holds something is left alone.
 //
-// Files: AutoBoxes.cs (this - the tools), AutoBoxesFiller.cs (the filler block), AutoBoxesMeasure.cs
-// (the box from a block's model) + assets blocktypes/autoboxesfiller.json. Guide: AUTOBOXES-GUIDE.md.
-// Free to copy into any mod.
+// Files: AutoBoxes.cs (this - the tools), AutoBoxesFiller.cs (the filler block), AutoBoxesMeasure.cs (the box from a
+// block's model) + assets blocktypes/autoboxesfiller.json. Guide: AUTOBOXES-GUIDE.md. Free to copy into any mod.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /// <summary>A block entity whose box reaches past its block. The filler asks it for its share of each space.</summary>
 public interface IAutoBoxesOwner
 {
-    /// <summary>The owner's boxes in <paramref name="cell"/> (a world position), in that cell's own 0..1 frame. Empty when it has none there.</summary>
+    /// <summary>
+    /// The owner's boxes in <paramref name="cell"/> (a world position), in that cell's own 0..1 frame. Empty when it
+    /// has none there.
+    /// </summary>
     Cuboidf[] AutoBoxesAt(BlockPos cell);
 
-    /// <summary>What is SOLID in <paramref name="cell"/> - that space's own piece of the box (collision is tested space by space); empty for walk-through.</summary>
+    /// <summary>
+    /// What is SOLID in <paramref name="cell"/> - that space's own piece of the box (collision is tested space by
+    /// space); empty for walk-through.
+    /// </summary>
     Cuboidf[] AutoCollisionAt(BlockPos cell);
 }
 
@@ -40,14 +44,16 @@ public static class AutoBoxes
     /// <summary>The filler's block code (assets blocktypes/autoboxesfiller.json).</summary>
     public const string FillerCode = "universaldisplaylib:autoboxesfiller";   // CHANGE: your mod id (lowercase) before the colon
 
-    /// <summary>Less than this into a space is a graze: that strip stays on the block it came from and claims nothing.</summary>
+    /// <summary>
+    /// Less than this into a space is a graze: that strip stays on the block it came from and claims nothing.
+    /// </summary>
     public const float Slack = 1 / 32f;
     const float Eps = 1e-4f;
 
     /// <summary>
-    /// A box in its owner's block frame cut into the spaces it reaches: offset from the owner ->
-    /// that space's share, in the space's own 0..1 frame. A reach of less than Slack into a space
-    /// is not cut off there - it stays on the space it came from, just past the edge.
+    /// A box in its owner's block frame cut into the spaces it reaches: offset from the owner -> that space's share, in
+    /// the space's own 0..1 frame. A reach of less than Slack into a space is not cut off there - it stays on the space
+    /// it came from, just past the edge.
     /// </summary>
     public static Dictionary<(int x, int y, int z), Cuboidf> Cut(Cuboidf box)
     {
@@ -78,8 +84,8 @@ public static class AutoBoxes
     }
 
     /// <summary>
-    /// The whole box as seen from the space at <paramref name="offset"/> (that space's own frame) - for an
-    /// owner that wants the full outline from every part instead of each space's own piece.
+    /// The whole box as seen from the space at <paramref name="offset"/> (that space's own frame) - for an owner that
+    /// wants the full outline from every part instead of each space's own piece.
     /// </summary>
     public static Cuboidf Whole(Cuboidf box, (int x, int y, int z) offset) =>
         box.OffsetCopy(-offset.x, -offset.y, -offset.z);
@@ -89,11 +95,11 @@ public static class AutoBoxes
         box != null && Cut(box).TryGetValue(offset, out var piece) ? [piece] : [];
 
     /// <summary>
-    /// Server: makes the fillers round <paramref name="owner"/> match <paramref name="wanted"/>
-    /// (offsets; the owner's own space is skipped). A filler goes only into an EMPTY space - air, no
-    /// fluid; a space with anything in it, or another owner's filler, stays as it is and that part
-    /// of the box is simply not clickable. Fillers no longer wanted are removed. Returns the
-    /// offsets that now hold this owner's filler - keep it with the owner and pass it back next time.
+    /// Server: makes the fillers round <paramref name="owner"/> match <paramref name="wanted"/> (offsets; the owner's
+    /// own space is skipped). A filler goes only into an EMPTY space - air, no fluid; a space with anything in it, or
+    /// another owner's filler, stays as it is and that part of the box is simply not clickable. Fillers no longer
+    /// wanted are removed. Returns the offsets that now hold this owner's filler - keep it with the owner and pass it
+    /// back next time.
     /// </summary>
     public static List<(int x, int y, int z)> Sync(IWorldAccessor world, BlockPos owner, IEnumerable<(int x, int y, int z)> wanted, IEnumerable<(int x, int y, int z)> held)
     {
@@ -129,15 +135,21 @@ public static class AutoBoxes
     }
 
     // ── ADVANCED - owners you cannot change (another mod's or the game's blocks) ─────────────────────────────────────────────────────────────────────────
-    // A vanilla block entity cannot implement the interface, so its fillers CARRY the box (the
-    // owner's whole box, in the owner's frame) and ask OwnerStillValid whether the owner still
-    // holds the thing the box was measured for. The owner's own outline comes from the mod's own
-    // hook into that block (Taxidermy does this for heads and pelts on the ground).
+    // A vanilla block entity cannot implement the interface, so its fillers CARRY the box (the owner's whole box, in
+    // the owner's frame) and ask OwnerStillValid whether the owner still holds the thing the box was measured for. The
+    // owner's own outline comes from the mod's own hook into that block (Taxidermy does this for heads and pelts on the
+    // ground).
 
-    /// <summary>For owners without the interface: does the block at this position still hold what the carried box was made for? Unset = it exists.</summary>
+    /// <summary>
+    /// For owners without the interface: does the block at this position still hold what the carried box was made for?
+    /// Unset = it exists.
+    /// </summary>
     public static System.Func<IBlockAccessor, BlockPos, bool> OwnerStillValid;
 
-    /// <summary>Both sides: a filler carrying a box was loaded or synced (owner, whole box, solid) - lets the mod know an owner's box after a restart.</summary>
+    /// <summary>
+    /// Both sides: a filler carrying a box was loaded or synced (owner, whole box, solid) - lets the mod know an
+    /// owner's box after a restart.
+    /// </summary>
     public static System.Action<BlockPos, Cuboidf, bool> CarriedSeen;
 
     internal static bool Valid(IBlockAccessor ba, BlockPos owner) =>

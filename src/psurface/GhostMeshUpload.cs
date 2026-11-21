@@ -4,10 +4,9 @@ namespace UniversalDisplayLib;
 
 internal static class GhostMeshUpload
 {
-    // Liquid-container chunk meshes carry CustomInts/CustomFloats without a GPU
-    // attribute layout. The chunk builder supplies that layout later; standalone
-    // UploadMesh dereferences it directly. Standard-shader ghosts do not use these
-    // incomplete chunk-only attributes. Never change the BE's shared source mesh.
+    // Liquid-container chunk meshes carry CustomInts/CustomFloats without a GPU attribute layout. The chunk builder
+    // supplies that layout later; standalone UploadMesh dereferences it directly. Standard-shader ghosts do not use
+    // these incomplete chunk-only attributes. Never change the BE's shared source mesh.
     public static MeshData Prepare(MeshData mesh)
     {
         bool floats = mesh.CustomFloats != null && mesh.CustomFloats.InterleaveSizes == null;

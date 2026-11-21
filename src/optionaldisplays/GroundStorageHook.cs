@@ -99,8 +99,8 @@ namespace UniversalDisplayLib.OptionalDisplays
         static void Stamp(IWorldAccessor world, IPlayer player) => lastPlaced[world.Side + player.PlayerUID] = Environment.TickCount64;
 
         /// <summary>
-        /// Puts the held item down this mod's way for an aim on a block (both routes end here, after their own checks of
-        /// the place key). True = handled (the client only says so; the server does it).
+        /// Puts the held item down this mod's way for an aim on a block (both routes end here, after their own checks
+        /// of the place key). True = handled (the client only says so; the server does it).
         /// </summary>
         public static bool Place(IWorldAccessor world, IPlayer player, ItemSlot itemslot, BlockSelection blockSel, bool anyDisplayable = false)
         {
@@ -129,9 +129,9 @@ namespace UniversalDisplayLib.OptionalDisplays
             Block pile = world.GetBlock(DisplayPlacementSystem.PileCode);
             if (pile == null) return false;
 
-            // Keep the exact item selected through a chisel/filler/siding guest. Turning
-            // that click into a new pad selection can pick a different column and bypass
-            // the shelf's contained liquid interaction on the intended bowl.
+            // Keep the exact item selected through a chisel/filler/siding guest. Turning that click into a new pad
+            // selection can pick a different column and bypass the shelf's contained liquid interaction on the intended
+            // bowl.
             BlockSelection owner = BEUniversalDisplay.WindowSelection(ba, blockSel);
             if (owner?.Position != null && !owner.Position.Equals(blockSel.Position))
             {
@@ -180,8 +180,8 @@ namespace UniversalDisplayLib.OptionalDisplays
         }
 
         /// <summary>
-        /// A slab or a chiselled top: the aim lands on the top of one of the block's own collision boxes. The pile then goes
-        /// in the space above and its items sink onto that top (the lib's followSupport).
+        /// A slab or a chiselled top: the aim lands on the top of one of the block's own collision boxes. The pile then
+        /// goes in the space above and its items sink onto that top (the lib's followSupport).
         /// </summary>
         public static bool TopUnderAim(IBlockAccessor ba, Block onBlock, BlockSelection sel)
         {
@@ -194,7 +194,9 @@ namespace UniversalDisplayLib.OptionalDisplays
             return false;
         }
 
-        /// <summary>The held item is ground-storable with a layout this mod takes over, and the lib can display it.</summary>
+        /// <summary>
+        /// The held item is ground-storable with a layout this mod takes over, and the lib can display it.
+        /// </summary>
         public static bool IsChiselling(ItemSlot slot, IPlayer player = null) => BEUniversalDisplay.ChisellingToolsHeld(slot, player);
 
         public static bool TakesOver(ItemSlot slot, bool anyDisplayable = false)

@@ -66,10 +66,10 @@ namespace UniversalDisplayLib.OptionalDisplays
         }
 
         /// <summary>
-        /// Where the held item would go for this aim: a phantom pile on bare ground, or the real pile when the aim is the
-        /// top of the block under one. The ghost and the toggle's click (GroundToggle) both ask this, so what is shown is
-        /// what is placed. <paramref name="anyDisplayable"/>: anything the lib can display (the toggle), else only the
-        /// layouts the game's own ground storage hands over.
+        /// Where the held item would go for this aim: a phantom pile on bare ground, or the real pile when the aim is
+        /// the top of the block under one. The ghost and the toggle's click (GroundToggle) both ask this, so what is
+        /// shown is what is placed. <paramref name="anyDisplayable"/>: anything the lib can display (the toggle), else
+        /// only the layouts the game's own ground storage hands over.
         /// </summary>
         public static bool Target(ICoreClientAPI capi, ItemSlot held, BlockSelection aimed, bool anyDisplayable,
                                   out BEUniversalDisplay target, out BlockSelection onTarget)

@@ -61,7 +61,8 @@ public class BlockAutoBoxesFiller : Block, ICustomSelectionBoxRender
     static IEnumerable<IAutoBoxesOwner> Sharing(IBlockAccessor ba, BEAutoBoxesFiller be) =>
         be.Sharers.Select(s => AutoBoxes.OwnerAt(ba, s)).Where(o => o != null);
 
-    // UDL: whose box is aimed at - by its index in GetSelectionBoxes (the owner's boxes first, then each sharer's); the owner when unsure
+    // UDL: whose box is aimed at - by its index in GetSelectionBoxes (the owner's boxes first, then each sharer's); the
+    // owner when unsure
     static BlockPos AimedOwner(IBlockAccessor ba, BlockPos pos, int boxIndex)
     {
         var be = Be(ba, pos);
@@ -89,7 +90,9 @@ public class BlockAutoBoxesFiller : Block, ICustomSelectionBoxRender
         return be.Carried == null ? [] : [AutoBoxes.Whole(be.Carried, (pos.X - owner.X, pos.Y - owner.Y, pos.Z - owner.Z))];
     }
 
-    /// <summary>This space's own piece of the owner's box when the owner is solid (collision is tested space by space).</summary>
+    /// <summary>
+    /// This space's own piece of the owner's box when the owner is solid (collision is tested space by space).
+    /// </summary>
     public override Cuboidf[] GetCollisionBoxes(IBlockAccessor blockAccessor, BlockPos pos)
     {
         var be = Be(blockAccessor, pos);
@@ -103,7 +106,9 @@ public class BlockAutoBoxesFiller : Block, ICustomSelectionBoxRender
 
     public override Cuboidf[] GetParticleCollisionBoxes(IBlockAccessor blockAccessor, BlockPos pos) => GetCollisionBoxes(blockAccessor, pos);
 
-    /// <summary>The selection as the owner's own block would have seen it: its position, the hit point re-measured from there.</summary>
+    /// <summary>
+    /// The selection as the owner's own block would have seen it: its position, the hit point re-measured from there.
+    /// </summary>
     static BlockSelection Forwarded(BlockSelection selection, BlockPos owner)
     {
         var forwarded = selection.Clone();
@@ -175,25 +180,28 @@ public class BlockAutoBoxesFiller : Block, ICustomSelectionBoxRender
 
     public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, float dropQuantityMultiplier = 1) => [];
 
-    // UDL: the hit and break sounds the breaking player hears come from the block being broken (Block.OnGettingBroken asks
-    // GetSounds) - so the top of a tall window sounded like the filler's leather, not glass. The owner's own break sound
-    // (SpawnDropsAndRemoveBlock) only reaches the OTHER players.
+    // UDL: the hit and break sounds the breaking player hears come from the block being broken (Block.OnGettingBroken
+    // asks GetSounds) - so the top of a tall window sounded like the filler's leather, not glass. The owner's own break
+    // sound (SpawnDropsAndRemoveBlock) only reaches the OTHER players.
     public override BlockSounds GetSounds(IBlockAccessor blockAccessor, BlockSelection blockSel, ItemStack stack = null)
     {
         var owner = blockSel?.Position == null ? null : AimedOwner(blockAccessor, blockSel.Position, blockSel.SelectionBoxIndex);
         return owner != null ? blockAccessor.GetBlock(owner).GetSounds(blockAccessor, Forwarded(blockSel, owner), stack) : base.GetSounds(blockAccessor, blockSel, stack);
     }
 
-    // UDL: in its owner's own space, answer as the owner's block - a shut tall window seals the room in its upper blocks
-    // too, an open one lets the air through there as it does in its own block; torches and signs attach as on the window.
-    // Spaces a leaf only swings into (the External Shutter's sides) stay plain fillers.
+    // UDL: in its owner's own space, answer as the owner's block - a shut tall window seals the room in its upper
+    // blocks too, an open one lets the air through there as it does in its own block; torches and signs attach as on
+    // the window. Spaces a leaf only swings into (the External Shutter's sides) stay plain fillers.
     BlockPos WholeOf(IBlockAccessor ba, BlockPos pos)
     {
         var owner = ba == null ? null : OwnerOf(ba, pos);
         return owner != null && ba.GetBlockEntity(owner) is IAutoBoxesPartOfOwner o && o.IsPartOfOwner(pos) ? owner : null;
     }
 
-    /// <summary>No vanilla snow layer on top of a filler either (a tall window's or shutter's upper blocks) - as its owner, BlockUniversalDisplay.AllowSnowCoverage.</summary>
+    /// <summary>
+    /// No vanilla snow layer on top of a filler either (a tall window's or shutter's upper blocks) - as its owner,
+    /// BlockUniversalDisplay.AllowSnowCoverage.
+    /// </summary>
     public override bool AllowSnowCoverage(IWorldAccessor world, BlockPos blockPos)
     {
         var owner = OwnerOf(world.BlockAccessor, blockPos);
@@ -241,12 +249,16 @@ public class BlockAutoBoxesFiller : Block, ICustomSelectionBoxRender
     }
 }
 
-/// <summary>The filler's memory: whose box it stands in for. An owner that is gone -> the filler removes itself.</summary>
+/// <summary>
+/// The filler's memory: whose box it stands in for. An owner that is gone -> the filler removes itself.
+/// </summary>
 public class BEAutoBoxesFiller : BlockEntity
 {
     public BlockPos Owner { get; private set; }
 
-    /// <summary>UDL: other owners whose boxes are in this space too (two shutters folding into one gap). IAutoBoxesOwner only.</summary>
+    /// <summary>
+    /// UDL: other owners whose boxes are in this space too (two shutters folding into one gap). IAutoBoxesOwner only.
+    /// </summary>
     public List<BlockPos> Sharers { get; } = new();
 
     public bool HasSharer(BlockPos p) => p != null && Sharers.Any(s => s.Equals(p));
@@ -263,7 +275,9 @@ public class BEAutoBoxesFiller : BlockEntity
         if (Sharers.RemoveAll(s => s.Equals(p)) > 0) MarkDirty(true);
     }
 
-    /// <summary>The first sharer, taken off the list (to become the owner when the owner leaves); null if none.</summary>
+    /// <summary>
+    /// The first sharer, taken off the list (to become the owner when the owner leaves); null if none.
+    /// </summary>
     public BlockPos TakeFirstSharer()
     {
         if (Sharers.Count == 0) return null;
@@ -279,7 +293,9 @@ public class BEAutoBoxesFiller : BlockEntity
         foreach (var s in Sharers) yield return s;
     }
 
-    /// <summary>The owner's whole box (owner's frame) - only for an owner that cannot implement the interface.</summary>
+    /// <summary>
+    /// The owner's whole box (owner's frame) - only for an owner that cannot implement the interface.
+    /// </summary>
     public Cuboidf Carried { get; private set; }
 
     /// <summary>Carried boxes only: whether this space's piece is solid.</summary>
@@ -302,10 +318,9 @@ public class BEAutoBoxesFiller : BlockEntity
     public override void Initialize(ICoreAPI api)
     {
         base.Initialize(api);
-        // An owner removed some other way (a world edit, the mod out and back) would leave an
-        // invisible obstacle. Check once after load; an unloaded owner is waited for, not judged.
-        // A carried box's owner is a block that is not ours and tells us nothing when it empties,
-        // so those fillers keep checking (every 2 s); the others check once.
+        // An owner removed some other way (a world edit, the mod out and back) would leave an invisible obstacle. Check
+        // once after load; an unloaded owner is waited for, not judged. A carried box's owner is a block that is not
+        // ours and tells us nothing when it empties, so those fillers keep checking (every 2 s); the others check once.
         if (api.Side == EnumAppSide.Server) RegisterDelayedCallback(_ => CheckOwner(), 2000);
     }
 
@@ -321,7 +336,8 @@ public class BEAutoBoxesFiller : BlockEntity
             ? o.AutoBoxesAt(Pos).Length > 0 || o.AutoCollisionAt(Pos).Length > 0   // UDL: solid-only counts too
               || o is IAutoBoxesPartOfOwner own && own.IsPartOfOwner(Pos)           // UDL: and the owner's own spaces, held even when empty
             : Carried != null && AutoBoxes.Valid(ba, Owner));
-        // UDL: sharers that no longer reach here (unloaded ones are waited for) leave; a gone owner hands over to a sharer
+        // UDL: sharers that no longer reach here (unloaded ones are waited for) leave; a gone owner hands over to a
+        // sharer
         if (Sharers.RemoveAll(s => ba.GetChunkAtBlockPos(s) != null
                 && !(AutoBoxes.OwnerAt(ba, s) is { } so && (so.AutoBoxesAt(Pos).Length > 0 || so.AutoCollisionAt(Pos).Length > 0))) > 0) MarkDirty(true);
         if (!owned && Sharers.Count > 0)

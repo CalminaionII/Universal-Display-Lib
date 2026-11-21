@@ -34,7 +34,9 @@ namespace UniversalDisplayLib
         /// them.
         /// </summary>
         readonly MultiTextureMeshRef meshRef, clearRef;
-        /// <summary>The lift and turn worked out in the Opaque stage this frame - the see-through faces drawn AfterOIT use them.</summary>
+        /// <summary>
+        /// The lift and turn worked out in the Opaque stage this frame - the see-through faces drawn AfterOIT use them.
+        /// </summary>
         float drawnLift, drawnSway;
         float[] slotMatrix;
         // volatile: also read by the particle thread (Follow)
@@ -48,24 +50,31 @@ namespace UniversalDisplayLib
         readonly float easeSeconds;
         float rise, bob, bobSeconds, turnSeconds;
         readonly MeshData sourceMesh;
-        /// <summary>0 to 1 round the bob and the turn, kept small so a float that hovers for hours stays smooth.</summary>
+        /// <summary>
+        /// 0 to 1 round the bob and the turn, kept small so a float that hovers for hours stays smooth.
+        /// </summary>
         float bobPhase, turnPhase;
         /// <summary>
-        /// Hover mode, an item that was already resting: it stays exactly on its still pose for MotionSettleSeconds, so it
-        /// lines up with the still copy if that is slow to leave the block's mesh, then eases into its motion over
+        /// Hover mode, an item that was already resting: it stays exactly on its still pose for MotionSettleSeconds, so
+        /// it lines up with the still copy if that is slow to leave the block's mesh, then eases into its motion over
         /// MotionRampSeconds. The phases start at 0, which is that still pose, so nothing jumps.
         /// </summary>
         const float MotionSettleSeconds = 2f, MotionRampSeconds = 2f;
-        /// <summary>Hover mode: the block redraw this copy waits for before it shows (BEUniversalDisplay.RedrawnSince); -1 once it shows.</summary>
+        /// <summary>
+        /// Hover mode: the block redraw this copy waits for before it shows (BEUniversalDisplay.RedrawnSince); -1 once
+        /// it shows.
+        /// </summary>
         int holdForVersion = -1;
-        /// <summary>Hover mode: the lift (blocks) and turn (radians) drawn this frame - for the particles and the outline.</summary>
+        /// <summary>
+        /// Hover mode: the lift (blocks) and turn (radians) drawn this frame - for the particles and the outline.
+        /// </summary>
         volatile float liftNow, turnNow;
 
         /// <summary>Over: stopped, or it noticed its item taken or its block gone.</summary>
         public bool Finished => done;
 
-        // after the glass layer (GlassLayerRenderer, 0.5) in the AfterOIT stage, so the see-through faces lie over the window
-        // glass and the frost behind them
+        // after the glass layer (GlassLayerRenderer, 0.5) in the AfterOIT stage, so the see-through faces lie over the
+        // window glass and the frost behind them
         public double RenderOrder => 0.6;
         public int RenderRange => 48;
 
@@ -89,7 +98,9 @@ namespace UniversalDisplayLib
             Retarget(slotMatrix, motion);
         }
 
-        /// <summary>Upload the item's mesh and start drawing it; false (nothing changes) if the mesh cannot be uploaded.</summary>
+        /// <summary>
+        /// Upload the item's mesh and start drawing it; false (nothing changes) if the mesh cannot be uploaded.
+        /// </summary>
         public static bool TryStart(ICoreClientAPI capi, BEUniversalDisplay be, string slotId, ItemStack stack, MeshData mesh, float[] slotMatrix, int ms, float heightVoxels)
         {
             var refs = UploadSplit(capi, mesh);
@@ -113,7 +124,10 @@ namespace UniversalDisplayLib
             return r;
         }
 
-        /// <summary>The Opaque stage always (it moves the item and draws its solid faces); AfterOIT too when it has see-through faces.</summary>
+        /// <summary>
+        /// The Opaque stage always (it moves the item and draws its solid faces); AfterOIT too when it has see-through
+        /// faces.
+        /// </summary>
         void Register(string name)
         {
             capi.Event.RegisterRenderer(this, EnumRenderStage.Opaque, name);
@@ -128,10 +142,15 @@ namespace UniversalDisplayLib
 
         /// <summary>
         /// The mesh as its solid and its see-through faces, each uploaded (a part with no faces: null). A mesh with no
-        /// see-through faces (every ITEM - displays draw items OpaqueNoCull) or no per-face textures stays whole, as before.
+        /// see-through faces (every ITEM - displays draw items OpaqueNoCull) or no per-face textures stays whole, as
+        /// before.
         /// </summary>
-        static (MultiTextureMeshRef solid, MultiTextureMeshRef clear) UploadSplit(ICoreClientAPI capi, MeshData mesh)
+        internal static (MultiTextureMeshRef solid, MultiTextureMeshRef clear) UploadSplit(ICoreClientAPI capi, MeshData mesh)
         {
+            // a filled liquid container (a bowl of water): its liquid carries chunk-only data a standalone upload
+            // cannot take - the upload failed and the item was not drawn at all. Stripped on a copy, as the placing
+            // ghost does.
+            if (mesh != null) mesh = GhostMeshUpload.Prepare(mesh);
             short[] passes = mesh?.RenderPassesAndExtraBits;
             int faces = mesh == null ? 0 : mesh.VerticesCount / Math.Max(1, mesh.VerticesPerFace);
             bool any = false;
@@ -194,10 +213,15 @@ namespace UniversalDisplayLib
             return new Vec3f(v.X, v.Y, v.Z);
         }
 
-        /// <summary>Hover mode: how far the moving copy is lifted off its still height now, in blocks (its outline follows it).</summary>
+        /// <summary>
+        /// Hover mode: how far the moving copy is lifted off its still height now, in blocks (its outline follows it).
+        /// </summary>
         internal float LiftNow => hover && !done ? liftNow : 0f;
 
-        /// <summary>Hover mode: show nothing until the block has started redrawing without this item, so it never shows twice while the world loads.</summary>
+        /// <summary>
+        /// Hover mode: show nothing until the block has started redrawing without this item, so it never shows twice
+        /// while the world loads.
+        /// </summary>
         internal void HoldUntilRedrawn(int version) => holdForVersion = version;
 
         /// <summary>Hover mode: stop now (too far away, the setting turned off, the item no longer floating).</summary>
@@ -213,9 +237,9 @@ namespace UniversalDisplayLib
             }
             if (hover) { RenderHover(dt); return; }
             elapsed += dt;
-            // over, the block gone, or the item taken / swapped while it floated
-            // (by class + id: a sync rebuilds the stack objects, so the same item comes back as a new one - and not yet
-            // resolved, so its Collectible may be null for a moment; the id is there from the start)
+            // over, the block gone, or the item taken / swapped while it floated (by class + id: a sync rebuilds the
+            // stack objects, so the same item comes back as a new one - and not yet resolved, so its Collectible may be
+            // null for a moment; the id is there from the start)
             ItemStack now = be.StackIn(slotId);
             if (elapsed >= total || be.IsGone || now == null || now.Class != stack.Class || now.Id != stack.Id)
             {
@@ -272,7 +296,9 @@ namespace UniversalDisplayLib
             Move(lift, turnNow);
         }
 
-        /// <summary>This frame's lift and turn: kept for the see-through faces, and the solid faces drawn now.</summary>
+        /// <summary>
+        /// This frame's lift and turn: kept for the see-through faces, and the solid faces drawn now.
+        /// </summary>
         void Move(float lift, float sway)
         {
             drawnLift = lift; drawnSway = sway;

@@ -64,8 +64,8 @@ public sealed class ChiselShelfSystem : ModSystem
             "stored items there cannot be aimed at or bumped into",
             SafePatch.On(typeof(BlockMicroBlock), nameof(Block.GetCollisionBoxes)).After(me, nameof(Collision)),
             SafePatch.On(typeof(BlockMicroBlock), nameof(Block.GetSelectionBoxes)).After(me, nameof(Selection)));
-        // Ground-only displays may reach into a carved support too. Preserve the
-        // occupied-voxel edit guard without activating embedded storage or lights.
+        // Ground-only displays may reach into a carved support too. Preserve the occupied-voxel edit guard without
+        // activating embedded storage or lights.
         bool guard = SafePatch.Group(harmony, api.Logger, "the chisel guard",
             "a chiselled block holding items can be chiselled",
             SafePatch.On(typeof(BlockEntityChisel), "UpdateVoxel").Before(me, nameof(Chisel)));
@@ -87,6 +87,23 @@ public sealed class ChiselShelfSystem : ModSystem
             "candles and lamps stored in chiselled blocks show no flame or smoke",
             SafePatch.On(typeof(Block), nameof(Block.ShouldReceiveClientParticleTicks)).After(me, nameof(ParticleGate)),
             SafePatch.On(typeof(Block), nameof(Block.OnAsyncClientParticleTick)).Before(me, nameof(NativeParticleTick)).After(me, nameof(Particles)));
+        SafePatch.Group(harmony, api.Logger, "turning items in chiselled blocks with a turned WorldEdit paste",
+            "items in a chiselled block pasted turned keep their old spots while the carving turns",
+            SafePatch.On(typeof(BlockEntityMicroBlock), "OnTransformed").After(me, nameof(Transformed)));
+    }
+
+    /// <summary>
+    /// A WorldEdit / schematic paste turns the chiselled block's voxels (vanilla's own OnTransformed); the display's
+    /// saved tree rides in the same block entity tree and is turned here to match (DisplayTurn.TurnEmbedded).
+    /// </summary>
+    static void Transformed(object[] __args)
+    {
+        // by position, not name: OnTransformed(world, tree, degreeRotation, oldBlockIdMapping, oldItemIdMapping,
+        // flipAxis)
+        if (__args == null || __args.Length < 3 || __args[1] is not ITreeAttribute tree || __args[2] is not int degreeRotation) return;
+        foreach (string key in new[] { "chiseledBlockDisplay", "ugsShelf" })
+            if (tree?.GetTreeAttribute(key) is TreeAttribute saved)
+                tree[key] = DisplayTurn.TurnEmbedded(saved, degreeRotation);
     }
 
     /// <summary>
@@ -292,7 +309,9 @@ public sealed class ChiselShelfSystem : ModSystem
         catch (Exception e) { Failure(__instance.Api.World, e); return false; }
     }
 
-    /// <summary>Why this stroke may not happen with these items in the block (a lang key), or null when it may.</summary>
+    /// <summary>
+    /// Why this stroke may not happen with these items in the block (a lang key), or null when it may.
+    /// </summary>
     internal static string ChiselRefusal(VSSurvivalMod.Systems.ChiselModes.ChiselMode mode, Vec3i voxelPos, BlockFacing facing,
         bool isBreak, List<(Cuboidf Box, bool OnFloor)> items)
     {
@@ -300,7 +319,8 @@ public sealed class ChiselShelfSystem : ModSystem
         string name = mode.GetType().Name;
         if (name == "RenameChiselMode") return null;
         if (name == "RotateChiselMode" || name == "FlipChiselMode") return "universaldisplaylib:displayplacement-chisel-turn";
-        // A mode that does its own thing instead of the plain cube (another mod's) cannot be checked: refuse while items are in.
+        // A mode that does its own thing instead of the plain cube (another mod's) cannot be checked: refuse while
+        // items are in.
         var apply = mode.GetType().GetMethod("Apply");
         if (apply?.DeclaringType != typeof(VSSurvivalMod.Systems.ChiselModes.ChiselMode)) return "universaldisplaylib:displayplacement-chisel-occupied";
 
@@ -339,8 +359,8 @@ public sealed class ChiselShelfSystem : ModSystem
         => stored?.Length >= 3 && stored[2] > (original?.Length >= 3 ? original[2] : 0)
             ? new[] { stored[0], stored[1], stored[2] } : original;
 
-    // Relight and particle workers read only the main-thread publication. Never
-    // create a display, resolve a stack, or enumerate its inventory from here.
+    // Relight and particle workers read only the main-thread publication. Never create a display, resolve a stack, or
+    // enumerate its inventory from here.
     static void Light(IBlockAccessor blockAccessor, BlockPos pos, ref byte[] __result)
     {
         if (pos == null) return;
@@ -350,8 +370,8 @@ public sealed class ChiselShelfSystem : ModSystem
 
     static void EntityLight(BlockEntityMicroBlock __instance, ref byte[] __result)
     {
-        // Cover the native BE getter as well: the engine can call this through
-        // an already compiled microblock wrapper. Read only the published snapshot.
+        // Cover the native BE getter as well: the engine can call this through an already compiled microblock wrapper.
+        // Read only the published snapshot.
         __result = StrongerLight(__result, __instance.GetBehavior<BEBehaviorChiselShelf>()?.Display?.CachedLightHsv);
     }
 
@@ -374,8 +394,8 @@ public sealed class ChiselShelfSystem : ModSystem
         catch (Exception e) { Failure(null, e); }
     }
 
-    // The stored-item gate can activate a host with no native particle array.
-    // Vanilla's tick expects that array; our postfix still runs when it is skipped.
+    // The stored-item gate can activate a host with no native particle array. Vanilla's tick expects that array; our
+    // postfix still runs when it is skipped.
     static bool NativeParticleTick(Block __instance)
         => __instance is not BlockMicroBlock || __instance.ParticleProperties != null;
 
@@ -385,8 +405,8 @@ public sealed class ChiselShelfSystem : ModSystem
         {
             var aim = byPlayer?.CurrentBlockSelection;
             if (aim?.Position?.Equals(pos) != true || EmbeddedAim(world, aim) == null) return true;
-            // In this first test, take items with right-click. Never break the host
-            // merely because its carried item's box was selected.
+            // In this first test, take items with right-click. Never break the host merely because its carried item's
+            // box was selected.
             return false;
         }
         catch (Exception e) { Failure(world, e); return false; }

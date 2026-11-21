@@ -61,7 +61,9 @@ namespace UniversalDisplayLib.Materials
             return fixedTypes.All(t => !wanted.TryGetValue(t.Key, out var value) || value == t.Value);
         }
 
-        /// <summary>The most copies one material recipe is shown as - the slideshow flips through them, one a second.</summary>
+        /// <summary>
+        /// The most copies one material recipe is shown as - the slideshow flips through them, one a second.
+        /// </summary>
         private const int MaxCopies = MaterialsSystem.MaxHandbookCycle;
 
         /// <summary>Each handbook copy's place in the order it was made.</summary>
@@ -69,8 +71,9 @@ namespace UniversalDisplayLib.Materials
 
         /// <summary>
         /// The slideshow SHUFFLES its recipes (vsapi SlideshowGridRecipeTextComponent, a fixed-seed Shuffle in the
-        /// constructor), which would scatter the copies' order. Put them back: the copies in the order they were made, any
-        /// other recipe after them as it was. Not when a recipe shows a trait line - those lines are kept by position.
+        /// constructor), which would scatter the copies' order. Put them back: the copies in the order they were made,
+        /// any other recipe after them as it was. Not when a recipe shows a trait line - those lines are kept by
+        /// position.
         /// </summary>
         public static void Postfix(SlideshowGridRecipeTextComponent __instance)
         {
@@ -197,11 +200,11 @@ namespace UniversalDisplayLib.Materials
 
     /// <summary>
     /// Which page the handbook is building "Created by" for - vssurvivalmod CollectibleBehaviorHandbookTextAndExtraInfo
-    /// .addCreatedByInfo is handed the page's stack and builds the recipe slideshows inside it, so the stack is noted for
-    /// <see cref="MaterialsHandbookPatch"/> while it runs (one page at a time, on the main thread). Client only.
+    /// .addCreatedByInfo is handed the page's stack and builds the recipe slideshows inside it, so the stack is noted
+    /// for <see cref="MaterialsHandbookPatch"/> while it runs (one page at a time, on the main thread). Client only.
     /// </summary>
-    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise apply
-    // the kit's patches a second time. The kit applies each one by name (see the Apply methods).
+    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise
+    // apply the kit's patches a second time. The kit applies each one by name (see the Apply methods).
     public static class CreatedByPagePatch
     {
         [ThreadStatic] public static ItemStack Page;

@@ -171,6 +171,9 @@ Each entry in `frameBoxGroups`:
 | `boxStaysShut` | True: the pane keeps its shut box while it is open, so it swings out with nothing to bump into or click - the awning and hopper do this. Room to open is still checked along the real swing. |
 | `sealsRoom` | True by default: the shut pane seals the room, and opening it swaps the block to `open`. False for a part that is not a gap in the wall - a drawer, an interior door, a shutter over a solid panel. It then uses the `toggleSolid` sound and never swaps the block. |
 | `windBlown` | True or false: whether this pane rocks in the wind, whatever its model does. Left out, the lib decides: a pane that seals the room and swings more than 2 voxels out of the wall on its way open counts; a sash, a slider or a pane with `sealsRoom` false does not (1.5.0 and later). |
+| `outlineParts` | Element names from your shape: only these parts of the pane are outlined and clicked - a drawer's front, rather than the whole drawer. Each name is its own outlined box (that element and everything inside it), so a drawer with two handles can name both. The rest of the pane stays solid (1.6.0 and later). |
+| `needsOpen` | Another pane's number: this pane only works while that one is open - a lid that comes off once its drawer is out. While that pane is shut this one has no outline and no click, and shutting that pane shuts this one first (1.6.0 and later). |
+| `coversSurfaces` | Surface numbers this pane closes off while it is shut - a lid: nothing is placed in or taken out until it is open (1.6.0 and later). |
 
 ### Display Surfaces
 
@@ -192,6 +195,27 @@ A surface is one cube in the block's shape, and its name is the configuration:
 - **The category keeps your data separate.** A surface ending `-box` reads `displayable.box` off the item, so the same item can sit one way on your block and another way on a window or a vanilla shelf, without any of them overwriting each other.
 
 - **Items nobody patched still work.** With no entry for your category, the lib falls back to the item's `displayable.shelf`, then `shelvable`, then a plant's potted form - most of the game can go on your block before you write a single patch.
+
+### Surfaces That Move - Drawers
+
+A display surface can sit **inside a part that a pane's open animation moves** - put the `psurface` cube inside the
+drawer's element in your shape, and the drawer carries its items as it slides (1.6.0 and later):
+
+```json
+{ "name": "Drawer", "from": [ 0.5, 1.5, 0 ], "to": [ 15.5, 2, 12 ], "children": [
+  { "name": "DrawerFront", "from": [ -0.5, 0, 12 ], "to": [ 15.5, 6, 12.5 ] },
+  { "name": "psurface0-w14-h5-d12-windowdisplay", "from": [ 0.5, 0.5, 0 ], "to": [ 14.5, 5.5, 12 ] }
+] }
+```
+
+- The pane whose `animOpen` moves that element is the drawer. Its items are drawn in the drawer's own animated model, so
+  they move with it frame for frame, in the same light.
+- Items can be placed and taken **only while the drawer is open**. Shut, the surface is out of reach.
+- List the nested surface in `ignoreElements` like any other, and give the pane `sealsRoom` false, `outlineParts` with
+  the front's name, and labels such as "Pull out" / "Push in".
+- A drawer can have a lid: a second pane with `needsOpen` set to the drawer's pane and `coversSurfaces` set to the
+  drawer's surface.
+- Wooden Display Shelves' "Wooden Display Stand with Drawers" is a complete example.
 
 ### Levitating Displays
 

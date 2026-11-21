@@ -68,9 +68,9 @@ namespace UniversalDisplayLib.OptionalDisplays
         }
 
         /// <summary>
-        /// Server: the toggle's click. Checked again here - on, in reach, the place key's mode - and then the same placing
-        /// as every other route (GroundStorageHook.Place: claims, support, room, then the pile and the item), for anything
-        /// the lib can display.
+        /// Server: the toggle's click. Checked again here - on, in reach, the place key's mode - and then the same
+        /// placing as every other route (GroundStorageHook.Place: claims, support, room, then the pile and the item),
+        /// for anything the lib can display.
         /// </summary>
         static void PlaceAt(ICoreServerAPI sapi, IServerPlayer player, PlaceAtPacket p)
         {

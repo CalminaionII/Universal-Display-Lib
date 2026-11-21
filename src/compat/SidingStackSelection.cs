@@ -11,8 +11,8 @@ using Vintagestory.GameContent;
 
 namespace UniversalDisplayLib;
 
-// A real wall above a display cannot be replaced by an AutoBoxes filler.
-// Carry reaching item boxes on that wall instead, using the existing guest IDs.
+// A real wall above a display cannot be replaced by an AutoBoxes filler. Carry reaching item boxes on that wall
+// instead, using the existing guest IDs.
 public sealed class SidingStackSelection : ModSystem
 {
     const string PatchId = "universaldisplaylib.siding-stack-selection";
@@ -75,8 +75,8 @@ public sealed class SidingStackSelection : ModSystem
         }
     }
 
-    // Keep selection/interaction boxes present even when their visual outline is off.
-    // The owner's renderer applies the live box controls and stacking preview policy.
+    // Keep selection/interaction boxes present even when their visual outline is off. The owner's renderer applies the
+    // live box controls and stacking preview policy.
     internal static bool RenderGuest(IWorldAccessor world, BlockSelection selection, RenderBoxDelegate draw)
     {
         var owner = Owner(world, selection);

@@ -35,14 +35,18 @@ namespace UniversalDisplayLib
         sealed class PaneWobble
         {
             public int Pane;
-            /// <summary>false: a SHUT pane rocking open from its frame; true: an OPEN pane rocking a little back.</summary>
+            /// <summary>
+            /// false: a SHUT pane rocking open from its frame; true: an OPEN pane rocking a little back.
+            /// </summary>
             public bool Open;
             /// <summary>How far it is from where it rests (shut, or fully open), 0 to 1 of its swing.</summary>
             public float At;
             public bool Settling, Tapped = true, Creaked = true;
             /// <summary>The open animation held still - given its ordinary speed back when the wobble ends.</summary>
             public AnimationMetaData Meta;
-            /// <summary>Its own sway: three phases and a tempo, from the window's position and the pane, the same on every game.</summary>
+            /// <summary>
+            /// Its own sway: three phases and a tempo, from the window's position and the pane, the same on every game.
+            /// </summary>
             public double P1, P2, P3, Tempo;
         }
 
@@ -51,14 +55,46 @@ namespace UniversalDisplayLib
 
         /// <summary>Client: the windows with a pane wobbling now, moved each frame by WobbleRenderer.</summary>
         internal static readonly HashSet<BEUniversalDisplay> Wobbling = new();
+        /// <summary>
+        /// Client: shut, LATCHED windows the strong wind gets at, near the player - they do not rock, the rumble comes
+        /// from them (WindWeather).
+        /// </summary>
+        internal static readonly HashSet<BEUniversalDisplay> LatchedInWind = new();
+        /// <summary>
+        /// Client: shut, UNLATCHED windows the wind gets at (a light breeze or more), near the player - the breeze
+        /// comes from them.
+        /// </summary>
+        internal static readonly HashSet<BEUniversalDisplay> ShutInWind = new();
+        float _loopLevel = -1f, _loopStrength = -1f;
+        /// <summary>
+        /// Client: the wind's level here for the loops (WindWeather.LevelAt: 0 a light breeze to 1 a storm, -1 calmer).
+        /// </summary>
+        internal float LoopLevel => _loopLevel;
+        /// <summary>
+        /// Client: the wind's strength here (WindWeather.StrengthAt: from a strong breeze, -1 below) - for the loops'
+        /// gusts.
+        /// </summary>
+        internal float LoopStrength => _loopStrength;
+        /// <summary>Client: this block has been removed or unloaded.</summary>
+        internal bool Gone => _removed;
 
         const float WobbleRange = 32f;
-        /// <summary>After a pane opens or shuts the wind leaves the window this long (and until its swing has finished).</summary>
+        /// <summary>
+        /// After a pane opens or shuts the wind leaves the window this long (and until its swing has finished).
+        /// </summary>
         const long SettleMs = 1500;
         /// <summary>Client: when a pane last changed, from the sync.</summary>
         long _paneMovedAtMs = long.MinValue / 2;
 
         float _wobbleStrength;
+        /// <summary>
+        /// Client: the wind's strength at this window when it was last checked (0 a strong breeze, 1 a storm).
+        /// </summary>
+        internal float WobbleStrength => _wobbleStrength;
+        /// <summary>
+        /// Client: every pane of this window is shut (for the breeze - it only comes through a shut window).
+        /// </summary>
+        internal bool AllPanesShut => paneStates == null || !paneStates.Any(open => open);
         /// <summary>0.4 (the wind presses it shut) to 1 (the wind blows away from it, pulling it open).</summary>
         float _wobbleLee = 1f;
         long _wobbleCheckAt;
@@ -123,7 +159,9 @@ namespace UniversalDisplayLib
         static (double lo, double hi) WidthSpan(Cuboidf box, BlockPos at, bool widthIsX) =>
             widthIsX ? (at.X + box.X1, at.X + box.X2) : (at.Z + box.Z1, at.Z + box.Z2);
 
-        /// <summary>Client tick: start, keep or stop the wobble from the weather (cheap - the motion is WobbleFrame's).</summary>
+        /// <summary>
+        /// Client tick: start, keep or stop the wobble from the weather (cheap - the motion is WobbleFrame's).
+        /// </summary>
         void UpdateWobble()
         {
             if (capi == null || animUtil?.animator == null || Block == null || IsEmbedded) { EndAllWobbles(); return; }
@@ -142,13 +180,22 @@ namespace UniversalDisplayLib
             if (nowMs < _wobbleCheckAt) return;
             _wobbleCheckAt = nowMs + 1000 + capi.World.Rand.Next(250);
 
-            float strength = -1f;
             BlockPos outside = null;
             BEUniversalDisplay shutter = null;
-            bool can = !_latched && UniversalDisplayLibConfig.Current?.WindRocking != false && CanOpen
-                       && capi.World.Player?.Entity?.Pos.SquareDistanceTo(Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5) <= WobbleRange * WobbleRange
-                       && WindReaches(out outside, out shutter)
-                       && (strength = WindWeather.StrengthAt(capi, Pos)) >= 0f;
+            bool reaches = CanOpen
+                           && capi.World.Player?.Entity?.Pos.SquareDistanceTo(Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5) <= WobbleRange * WobbleRange
+                           && WindReaches(out outside, out shutter);
+            float strength = reaches ? WindWeather.StrengthAt(capi, Pos) : -1f;
+
+            // THE LOOPS' WINDOWS, from a LIGHT breeze up: a shut window the wind gets at - latched for the rumble,
+            // unlatched for the breeze (WindWeather.BreezeTick). They need no rocking.
+            _loopLevel = reaches ? WindWeather.LevelAt(capi, Pos) : -1f;
+            _loopStrength = strength;
+            bool shutInWind = reaches && _loopLevel >= 0f && AllPanesShut;
+            if (shutInWind && _latched) LatchedInWind.Add(this); else LatchedInWind.Remove(this);
+            if (shutInWind && !_latched) ShutInWind.Add(this); else ShutInWind.Remove(this);
+
+            bool can = !_latched && UniversalDisplayLibConfig.Current?.WindRocking != false && reaches && strength >= 0f;
             if (can) { _wobbleLee = LeeFactor(outside); _wobbleStrength = strength; }
             HashSet<int> blocked = can ? PanesBehindShutLeaves(shutter) : null;
             foreach (PaneWobble w in _wobbles.Values) w.Settling = !can || blocked?.Contains(w.Pane) == true;
@@ -173,9 +220,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// How much the wind pulls this window open: the wind's direction beside it against the way its open side faces.
-        /// Blowing straight away from the window (out of the open side) 1, straight at it 0.4, across it 0.7; no direction
-        /// to speak of, 1.
+        /// How much the wind pulls this window open: the wind's direction beside it against the way its open side
+        /// faces. Blowing straight away from the window (out of the open side) 1, straight at it 0.4, across it 0.7; no
+        /// direction to speak of, 1.
         /// </summary>
         float LeeFactor(BlockPos outside)
         {
@@ -187,7 +234,9 @@ namespace UniversalDisplayLib
             return 0.4f + 0.6f * (float)((along + 1.0) / 2.0);
         }
 
-        /// <summary>A shut pane: its close animation (finished) swapped for its open one, held still at the shut pose.</summary>
+        /// <summary>
+        /// A shut pane: its close animation (finished) swapped for its open one, held still at the shut pose.
+        /// </summary>
         PaneWobble StartShutWobble(int pane)
         {
             string open = OpenAnimFor(pane), close = CloseAnimFor(pane);
@@ -208,7 +257,9 @@ namespace UniversalDisplayLib
             return new PaneWobble { Pane = pane, Open = false, Meta = meta };
         }
 
-        /// <summary>An open pane: its open animation (finished, holding its last frame) held still and rocked back from it.</summary>
+        /// <summary>
+        /// An open pane: its open animation (finished, holding its last frame) held still and rocked back from it.
+        /// </summary>
         PaneWobble StartOpenWobble(int pane)
         {
             string open = OpenAnimFor(pane);
@@ -219,8 +270,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// UpdateAnimationState: true while pane <paramref name="pane"/> wobbles (its frame is set by hand). A pane opened or
-        /// shut meanwhile is released here, at once, and false lets the ordinary change go on.
+        /// UpdateAnimationState: true while pane <paramref name="pane"/> wobbles (its frame is set by hand). A pane
+        /// opened or shut meanwhile is released here, at once, and false lets the ordinary change go on.
         /// </summary>
         bool WobbleHolds(int pane)
         {
@@ -255,8 +306,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Stop one pane where it rests. Shut: the still open animation goes and the close animation comes back already at
-        /// its end - the shut pose - so nothing visibly swings. Open: the open animation is put at its end and given its speed back.
+        /// Stop one pane where it rests. Shut: the still open animation goes and the close animation comes back already
+        /// at its end - the shut pose - so nothing visibly swings. Open: the open animation is put at its end and given
+        /// its speed back.
         /// </summary>
         void EndWobble(int pane)
         {
@@ -293,11 +345,15 @@ namespace UniversalDisplayLib
             foreach (int pane in _wobbles.Keys.ToArray()) EndWobble(pane);
         }
 
-        /// <summary>A new animator (frost, a swap) or the block going: the held animations are gone with the old one.</summary>
+        /// <summary>
+        /// A new animator (frost, a swap) or the block going: the held animations are gone with the old one.
+        /// </summary>
         void ForgetWobbles()
         {
             _wobbles.Clear();
             Wobbling.Remove(this);
+            LatchedInWind.Remove(this);
+            ShutInWind.Remove(this);
         }
 
         /// <summary>
@@ -313,6 +369,10 @@ namespace UniversalDisplayLib
             if (_removed || capi == null || _wobbles.Count == 0) return;
             float s = _wobbleStrength;
             double now = WorldSeconds();
+            // a storm's gust pushes harder (WindGusts - the same moment on every game and the server's burst)
+            float gust = WindGusts.At(now, s);
+            // the wind's creaks, taps and bangs here: louder the stronger the wind, louder again in a gust
+            float loud = (1f + WindSounds.StormLouder * s) * (1f + 0.3f * gust);
             // a copy kept between frames (a pane may end its wobble inside the loop) - no new list every frame
             _wobbleFrameList.Clear();
             _wobbleFrameList.AddRange(_wobbles.Values);
@@ -324,9 +384,11 @@ namespace UniversalDisplayLib
                     double t = now * w.Tempo * (0.35 + 0.65 * s) * Math.PI * 2;
                     double wave = 0.45 * Math.Sin(t * 0.61 + w.P1) + 0.35 * Math.Sin(t * 1.13 + w.P2) + 0.2 * Math.Sin(t * 2.37 + w.P3);
                     float push = (float)Math.Clamp((wave + 0.15) / 1.15, 0, 1);   // resting below the middle, pushed above it
+                    push = Math.Max(push, gust * 0.9f);   // a gust shoves every pane, whatever its own sway is doing
                     target = w.Open
                         ? (FoldsFlat(w.Pane) ? 0.06f + 0.16f * s : 0.05f + 0.07f * s) * (1.4f - _wobbleLee) * push   // open: the wind at its face pushes it back most; a shutter leaf further
                         : (0.16f + 0.18f * s) * _wobbleLee * push;
+                    target *= 1f + 0.6f * gust;
                 }
                 w.At += (target - w.At) * Math.Min(1f, (w.Settling ? 3f : 10f) * dt);
 
@@ -335,11 +397,12 @@ namespace UniversalDisplayLib
                 else if (!w.Creaked && w.At > 0.03f)
                 {
                     w.Creaked = true;
-                    if (capi.World.Rand.NextDouble() < 0.5 && MayPlayWindSound())
+                    if (capi.World.Rand.NextDouble() < 0.5 && WindSounds.MayPlay(capi, Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, 10f))
                     {
                         string[] creaks = { "woodcreak_1", "woodcreak_2", "woodcreak_3", "woodcreak_4" };
-                        capi.World.PlaySoundAt(new AssetLocation("game:sounds/block/creak/" + creaks[capi.World.Rand.Next(creaks.Length)]),
-                            Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, 1.05f + (float)capi.World.Rand.NextDouble() * 0.2f, 10f, 0.2f);
+                        // a one-off: at the window, like the taps and bangs below
+                        WindSounds.PlayAtWindow(capi, new AssetLocation("game:sounds/block/creak/" + creaks[capi.World.Rand.Next(creaks.Length)]),
+                            Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, 1.05f + (float)capi.World.Rand.NextDouble() * 0.2f, 10f, 0.2f * loud);
                     }
                 }
                 // a soft knock as a shut one meets its frame
@@ -349,22 +412,24 @@ namespace UniversalDisplayLib
                     else if (!w.Tapped && w.At < 0.012f)
                     {
                         w.Tapped = true;
-                        if (MayPlayWindSound())
+                        if (WindSounds.MayPlay(capi, Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, 12f))
                             capi.World.PlaySoundAt(new AssetLocation(SlamSound), Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null,
-                                1.25f + (float)capi.World.Rand.NextDouble() * 0.2f, 12f, 0.18f);
+                                1.25f + (float)capi.World.Rand.NextDouble() * 0.2f, 12f,
+                                0.18f * loud * WindSounds.NearBoost(capi, Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5));
                     }
                 }
                 // SHUTTERS BANG IN A STORM: an open leaf lying flat against the wall, swung out by a storm gust, slaps
-                // back against the wall - a proper bang, heard further
+                // back against the wall - a proper bang, carrying 16 blocks like the creaks and slams
                 else if (s >= 0.5f && FoldsFlat(w.Pane))
                 {
                     if (w.At > 0.08f) w.Tapped = false;
                     else if (!w.Tapped && w.At < 0.012f)
                     {
                         w.Tapped = true;
-                        if (MayPlayWindSound())
+                        if (WindSounds.MayPlay(capi, Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, 16f))
                             capi.World.PlaySoundAt(new AssetLocation(SlamSound), Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null,
-                                0.85f + (float)capi.World.Rand.NextDouble() * 0.1f, 24f, 0.45f);
+                                0.85f + (float)capi.World.Rand.NextDouble() * 0.1f, 16f,
+                                0.45f * loud * WindSounds.NearBoost(capi, Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5));
                     }
                 }
 
@@ -372,25 +437,6 @@ namespace UniversalDisplayLib
                 SetMovingFrame(OpenAnimFor(w.Pane), w.Open ? 1f - w.At : w.At);
             }
         }
-
-        /// <summary>
-        /// NO PILE-UP OF SOUND: the wind's sounds are the game's fire-and-forget ones (PlaySoundAt - the game frees
-        /// each when it ends; nothing is held like the rain loop's ILoadedSound), and on top of that a player's game
-        /// plays at most MaxWindSoundsPerSecond of them - a storm over a street of windows cannot stack up dozens at
-        /// once.
-        /// </summary>
-        static bool MayPlayWindSound()
-        {
-            long second = Environment.TickCount64 / 1000;
-            if (second != windSoundSecond) { windSoundSecond = second; windSoundsThisSecond = 0; }
-            if (windSoundsThisSecond >= MaxWindSoundsPerSecond) return false;
-            windSoundsThisSecond++;
-            return true;
-        }
-
-        static long windSoundSecond;
-        static int windSoundsThisSecond;
-        const int MaxWindSoundsPerSecond = 6;
 
         /// <summary>How far through a running animation is, 0 to 1 (1 when it is not running).</summary>
         float FrameFraction(string code)
@@ -406,8 +452,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Real seconds by the WORLD clock - the game's calendar, which the server keeps every player in step with (game
-        /// hours turned back into real seconds by the speed of time, so the sway is not 30 times too fast).
+        /// Real seconds by the WORLD clock - the game's calendar, which the server keeps every player in step with
+        /// (game hours turned back into real seconds by the speed of time, so the sway is not 30 times too fast).
         /// </summary>
         double WorldSeconds()
         {
@@ -416,7 +462,9 @@ namespace UniversalDisplayLib
             return cal.TotalHours * 3600.0 / gameSecondsPerReal;
         }
 
-        /// <summary>A number from this window's position (FNV-1a by hand - .NET's own hash differs between game processes).</summary>
+        /// <summary>
+        /// A number from this window's position (FNV-1a by hand - .NET's own hash differs between game processes).
+        /// </summary>
         uint PosSeed(int salt)
         {
             uint h = 2166136261;
@@ -445,8 +493,8 @@ namespace UniversalDisplayLib
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Animation, Tuple<float, float>> movingRanges = new();
 
         /// <summary>
-        /// The frames between which an animation actually moves: from the last keyframe that still holds the first one's
-        /// pose to the first keyframe that already holds the last one's. Worked out once per animation.
+        /// The frames between which an animation actually moves: from the last keyframe that still holds the first
+        /// one's pose to the first keyframe that already holds the last one's. Worked out once per animation.
         /// </summary>
         static (float start, float end) MovingRange(Animation anim)
         {
@@ -465,7 +513,9 @@ namespace UniversalDisplayLib
             return (range.Item1, range.Item2);
         }
 
-        /// <summary>A keyframe's pose as text, for comparing two: every element's offset, turn and stretch (unset = 0).</summary>
+        /// <summary>
+        /// A keyframe's pose as text, for comparing two: every element's offset, turn and stretch (unset = 0).
+        /// </summary>
         static string PoseOf(AnimationKeyFrame key)
         {
             if (key?.Elements == null) return "";
@@ -482,7 +532,9 @@ namespace UniversalDisplayLib
             return sb.ToString();
         }
 
-        /// <summary>Put a running animation at <paramref name="fraction"/> of its length (0 first frame, 1 last).</summary>
+        /// <summary>
+        /// Put a running animation at <paramref name="fraction"/> of its length (0 first frame, 1 last).
+        /// </summary>
         void SetFrame(string code, float fraction)
         {
             RunningAnimation[] running = animUtil?.animator?.Animations;
@@ -497,7 +549,9 @@ namespace UniversalDisplayLib
         }
     }
 
-    /// <summary>Client: moves every wobbling window once a frame (BEUniversalDisplay.WobbleFrame), before they are drawn.</summary>
+    /// <summary>
+    /// Client: moves every wobbling window once a frame (BEUniversalDisplay.WobbleFrame), before they are drawn.
+    /// </summary>
     public sealed class WobbleRenderer : IRenderer
     {
         public double RenderOrder => 0.0;

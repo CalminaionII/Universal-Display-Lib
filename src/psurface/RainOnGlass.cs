@@ -10,8 +10,8 @@ namespace UniversalDisplayLib
     public partial class BEUniversalDisplay
     {
         /// <summary>
-        /// Whether rain (not snow) is falling on this glass now: the setting on, above 0 C, rain where the window is, and its
-        /// glass open to the weather (open sky beside it, or an OPEN External Shutter in front).
+        /// Whether rain (not snow) is falling on this glass now: the setting on, above 0 C, rain where the window is,
+        /// and its glass open to the weather (open sky beside it, or an OPEN External Shutter in front).
         /// </summary>
         bool RainReaches()
         {
@@ -21,7 +21,9 @@ namespace UniversalDisplayLib
             return GlassOpenToWeather(leavesCover: true);   // rain does not get through leaves
         }
 
-        /// <summary>The glass faces the weather: open sky beside it, or an External Shutter in front that is OPEN.</summary>
+        /// <summary>
+        /// The glass faces the weather: open sky beside it, or an External Shutter in front that is OPEN.
+        /// </summary>
         bool GlassOpenToWeather(bool leavesCover = false)
         {
             BEUniversalDisplay shutter = ShutterInFront();

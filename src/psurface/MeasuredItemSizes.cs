@@ -83,8 +83,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Client: measure <paramref name="mesh"/> - the item's display mesh for <paramref name="category"/>, transform applied,
-        /// before it is placed in a slot - and remember it. Returns true when this is a NEW size (callers redraw). Any thread.
+        /// Client: measure <paramref name="mesh"/> - the item's display mesh for <paramref name="category"/>, transform
+        /// applied, before it is placed in a slot - and remember it. Returns true when this is a NEW size (callers
+        /// redraw). Any thread.
         /// <paramref name="standIn"/>: the mesh is the ordinary model drawn while the item's own is not built yet.
         /// </summary>
         public static bool Measure(ICoreClientAPI capi, ItemSlot slot, string category, MeshData mesh, bool standIn = false)
@@ -162,20 +163,28 @@ namespace UniversalDisplayLib
 
         static readonly object storeLock = new();
 
-        /// <summary>The most item sizes the server keeps from clients - far more than any modpack's displayable items.</summary>
+        /// <summary>
+        /// The most item sizes the server keeps from clients - far more than any modpack's displayable items.
+        /// </summary>
         const int MaxServerSizes = 20000;
 
-        /// <summary>The most new sizes one player may add in a session - a client only ever reports what it has drawn.</summary>
+        /// <summary>
+        /// The most new sizes one player may add in a session - a client only ever reports what it has drawn.
+        /// </summary>
         const int MaxSizesPerPlayer = 5000;
 
-        /// <summary>New reports a player may send at once (joining a world full of displays), and how fast that refills.</summary>
+        /// <summary>
+        /// New reports a player may send at once (joining a world full of displays), and how fast that refills.
+        /// </summary>
         const float ReportBurst = 1000f, ReportsPerSecond = 50f;
 
         sealed class ReportBudget { public float Tokens = ReportBurst; public long LastMs = Environment.TickCount64; public int Added; }
 
         static readonly System.Collections.Generic.Dictionary<string, ReportBudget> budgets = new();
 
-        /// <summary>Whether this player may send one more new size: every report makes the server look at its displays again.</summary>
+        /// <summary>
+        /// Whether this player may send one more new size: every report makes the server look at its displays again.
+        /// </summary>
         static bool MayReport(string playerUid)
         {
             if (playerUid == null) return false;
@@ -198,7 +207,10 @@ namespace UniversalDisplayLib
                 if (playerUid != null && budgets.TryGetValue(playerUid, out ReportBudget budget)) budget.Added++;
         }
 
-        /// <summary>Whether a key (KeyOf: "code|type|category", with a look before the category on some items) names a real item or block.</summary>
+        /// <summary>
+        /// Whether a key (KeyOf: "code|type|category", with a look before the category on some items) names a real item
+        /// or block.
+        /// </summary>
         static bool NamesRealItem(IWorldAccessor world, string key)
         {
             if (world == null) return false;

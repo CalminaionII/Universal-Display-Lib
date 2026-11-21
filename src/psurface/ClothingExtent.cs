@@ -32,7 +32,10 @@ namespace UniversalDisplayLib
         static bool seraphTried;
         static readonly object seraphLock = new();
 
-        /// <summary>Client, after the display transform is applied to <paramref name="mesh"/>: record a worn item's own extent for it.</summary>
+        /// <summary>
+        /// Client, after the display transform is applied to <paramref name="mesh"/>: record a worn item's own extent
+        /// for it.
+        /// </summary>
         public static void Register(ICoreClientAPI capi, ItemSlot slot, ModelTransform transform, MeshData mesh)
         {
             if (capi == null || mesh == null) return;
@@ -61,14 +64,17 @@ namespace UniversalDisplayLib
             BEUniversalDisplay.SetMeshExtent(mesh, e);
         }
 
-        /// <summary>Within this of the garment's own extent counts as containing it (two voxels, in blocks) - room for our bone
-        /// maths and the game's to differ a little, so the correction never drops out for boots.</summary>
+        /// <summary>Within this of the garment's own extent counts as containing it (two voxels, in blocks) - room for
+        /// our bone maths and the game's to differ a little, so the correction never drops out for boots.</summary>
         const float Slack = 2f / 16f;
-        /// <summary>Bigger than the garment by more than this on some side = something else is in the mesh (four voxels; the
-        /// seraph is about 30 tall, and a folded garment sits nowhere near where it is worn).</summary>
+        /// <summary>Bigger than the garment by more than this on some side = something else is in the mesh (four
+        /// voxels; the seraph is about 30 tall, and a folded garment sits nowhere near where it is worn).</summary>
         const float Extra = 4f / 16f;
 
-        /// <summary>The drawn mesh holds the garment's own parts where they are worn AND reaches clearly beyond them - the seraph.</summary>
+        /// <summary>
+        /// The drawn mesh holds the garment's own parts where they are worn AND reaches clearly beyond them - the
+        /// seraph.
+        /// </summary>
         static bool IsSeraphMesh(float[] drawn, float[] own)
         {
             bool beyond = false;
@@ -104,7 +110,9 @@ namespace UniversalDisplayLib
             return false;
         }
 
-        /// <summary>The seraph's bones, each element's matrix in the rest pose, by lower-case name. Loaded once.</summary>
+        /// <summary>
+        /// The seraph's bones, each element's matrix in the rest pose, by lower-case name. Loaded once.
+        /// </summary>
         static Dictionary<string, double[,]> SeraphBones(ICoreClientAPI capi)
         {
             lock (seraphLock)
@@ -129,7 +137,9 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>The item's own parts, each hung from its step parent when it names one. False if a named bone is missing.</summary>
+        /// <summary>
+        /// The item's own parts, each hung from its step parent when it names one. False if a named bone is missing.
+        /// </summary>
         static bool Walk(ShapeElement[] els, double[,] parent, Dictionary<string, double[,]> bones, List<double[]> points)
         {
             foreach (ShapeElement el in els ?? Array.Empty<ShapeElement>())
@@ -156,7 +166,9 @@ namespace UniversalDisplayLib
             return true;
         }
 
-        /// <summary>A part that is actually drawn: a real size on every side and at least one face switched on.</summary>
+        /// <summary>
+        /// A part that is actually drawn: a real size on every side and at least one face switched on.
+        /// </summary>
         static bool Drawn(ShapeElement el)
         {
             if (el.From == null || el.To == null) return false;
@@ -174,8 +186,8 @@ namespace UniversalDisplayLib
             return false;
         }
 
-        // As the game places an element (and as PaneBoxes / AutoBoxesMeasure do): T(origin) * Rx * Ry * Rz * S * T(from - origin),
-        // in blocks; a child's matrix is its parent's times its own.
+        // As the game places an element (and as PaneBoxes / AutoBoxesMeasure do): T(origin) * Rx * Ry * Rz * S * T(from
+        // - origin), in blocks; a child's matrix is its parent's times its own.
         static double[,] Local(ShapeElement e)
         {
             double[] o = e.RotationOrigin ?? new double[3];

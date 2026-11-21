@@ -12,8 +12,8 @@ namespace UniversalDisplayLib;
 
 public partial class BEUniversalDisplay
 {
-    // IDs retain the legacy format; physical height and support are independent of
-    // the ID's level. Immutable published maps are safe for mesh/selection readers.
+    // IDs retain the legacy format; physical height and support are independent of the ID's level. Immutable published
+    // maps are safe for mesh/selection readers.
     public static bool FreeStackingEnabled = true;
     sealed record FreeStackData(string Parent, float RestY);
     sealed record FreeProposal(string Slot, FreeStackData Data);
@@ -70,9 +70,11 @@ public partial class BEUniversalDisplay
     {
         double x = hit.X - .5, z = hit.Z - .5;
         double c = Math.Cos(MeshAngleRad), s = Math.Sin(MeshAngleRad);
-        // Same inverse as Rotated(), which publishes selection/collision boxes.
-        return new Vec3f((float)((c*x-s*z+.5)*16)-surface.VoxelPosition.X, 0,
-            (float)((s*x+c*z+.5)*16)-surface.VoxelPosition.Z);
+        // Same inverse as Rotated(), which publishes selection/collision boxes - then back out of an open drawer
+        // (MovingSurfaces.cs)
+        var (ux, _, uz) = Unposed(surface, c*x-s*z+.5, hit.Y, s*x+c*z+.5);
+        return new Vec3f((float)(ux*16)-surface.VoxelPosition.X, 0,
+            (float)(uz*16)-surface.VoxelPosition.Z);
     }
 
     public bool TryResolveFreeStack(DisplaySlotId aimed, DisplayableAttributes held,
@@ -88,9 +90,12 @@ public partial class BEUniversalDisplay
         // Sprint + wheel before placing still wins (ForSurface returns it).
         rotation = PlacementRotation.ForSurface(Api, player, this, surface);
         var point = FreeStackPoint(selection.HitPosition, surface);
-        // The fine placement grid (server precise-placement rule); no forced centre snap.
+        // The fine placement grid (server precise-placement rule); no forced centre snap - unless the player has STACK
+        // SNAPPING on (its hotkey): then the centre of the item below. Only the spot changes; turn, tilt, height and
+        // size stay the player's.
         float grid = ServerRules.PrecisePlacementOn ? 2f : 1f;
         float x = (float)Math.Round(point.X*grid)/grid, z = (float)Math.Round(point.Z*grid)/grid;
+        if (StackSnap.IsOn(Api?.World, player)) { x = aimed.X; z = aimed.Z; }
         // OVERHANG ALLOWED: the item goes where it is aimed on the item below, even if it hangs over its edges - it
         // only has to stay on the display surface and clear of other items (FreePlacementFits). IDs must not contain
         // negative coordinates (legacy decoder uses '-').
@@ -117,7 +122,7 @@ public partial class BEUniversalDisplay
             || (!UnboundedStacking && record.RestY >= surface.Size.Height)) return false;
         var slots = SlotsSnapshot();
         var candidate = EmbeddedBounds(loc, surface, attr, rotation+SurfaceFacingDeg(surface), slots, nudge);
-        if (candidate.Y1 < surface.VoxelPosition.Y/16f-.0001f) return false;
+        if (ItemTilt.AboveFloor(candidate, attr, surface.VoxelPosition.Y/16f).Y1 < surface.VoxelPosition.Y/16f-.0001f) return false;
         if (!ServerRules.ItemOverlapAllowed)
             foreach (var kv in slots)
             {

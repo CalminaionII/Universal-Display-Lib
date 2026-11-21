@@ -52,17 +52,23 @@ public partial class BEUniversalDisplay
         }
     }
 
-    /// <summary>The menu's settings by floating spot. Replaced whole, never changed in place: read on the tesselation thread.</summary>
+    /// <summary>
+    /// The menu's settings by floating spot. Replaced whole, never changed in place: read on the tesselation thread.
+    /// </summary>
     volatile Dictionary<string, FloatTuning> floatTunings = new();
 
     /// <summary>Does this block or item make whatever is on it float?</summary>
     internal static bool IsLevitatingDisplay(CollectibleObject collectible)
         => collectible?.Attributes?[LevitatingDisplayAttribute].AsBool(false) == true;
 
-    /// <summary>This block itself is a levitating display (the standalone block): the item on its surface floats.</summary>
+    /// <summary>
+    /// This block itself is a levitating display (the standalone block): the item on its surface floats.
+    /// </summary>
     internal bool IsFloatBlock => !IsEmbedded && IsLevitatingDisplay(Block);
 
-    /// <summary>The motion a base asks for: rise 2.5 voxels, bob half a voxel over 2 s, one turn in 9 s, ease up in 1 s.</summary>
+    /// <summary>
+    /// The motion a base asks for: rise 2.5 voxels, bob half a voxel over 2 s, one turn in 9 s, ease up in 1 s.
+    /// </summary>
     internal static FloatMotion MotionOf(CollectibleObject LevitatingDisplay)
     {
         JsonObject attrs = LevitatingDisplay?.Attributes;
@@ -77,7 +83,9 @@ public partial class BEUniversalDisplay
             Math.Clamp(Number(attrs, "levitateTiltForwardDeg", 0f), -90f, 90f));
     }
 
-    /// <summary>The motion at one floating spot: the base's own, with the menu's settings for that spot on top.</summary>
+    /// <summary>
+    /// The motion at one floating spot: the base's own, with the menu's settings for that spot on top.
+    /// </summary>
     internal FloatMotion MotionAt(string spotId, CollectibleObject LevitatingDisplay)
     {
         FloatMotion motion = MotionOf(LevitatingDisplay);
@@ -90,7 +98,9 @@ public partial class BEUniversalDisplay
     internal FloatTuning TuningAt(string spotId)
         => spotId != null && floatTunings.TryGetValue(spotId, out FloatTuning tuning) ? tuning : DefaultTuningAt(spotId);
 
-    /// <summary>The base's own settings (its block's JSON) for a spot, as the menu shows them - what Reset goes back to.</summary>
+    /// <summary>
+    /// The base's own settings (its block's JSON) for a spot, as the menu shows them - what Reset goes back to.
+    /// </summary>
     internal FloatTuning DefaultTuningAt(string spotId)
     {
         FloatMotion motion = MotionOf(FloatSourceOf(DisplaySlotId.Decode(spotId)));
@@ -111,7 +121,8 @@ public partial class BEUniversalDisplay
     }
 
     /// <summary>
-    /// The levitating display an item floats on - this block (standalone) or the base under it - or null if it does not float.
+    /// The levitating display an item floats on - this block (standalone) or the base under it - or null if it does not
+    /// float.
     /// <paramref name="slots"/> is taken only when it is needed, so this is cheap for the items that cannot float and
     /// safe on the tesselation thread (a snapshot, never the live inventory).
     /// </summary>
@@ -125,7 +136,9 @@ public partial class BEUniversalDisplay
         return IsLevitatingDisplay(below?.Collectible) ? below.Collectible : null;
     }
 
-    /// <summary>How far above its natural resting height an item hovers, in voxels (0 when it does not float).</summary>
+    /// <summary>
+    /// How far above its natural resting height an item hovers, in voxels (0 when it does not float).
+    /// </summary>
     float FloatRiseVoxels(DisplaySlotId loc, KeyValuePair<string, ItemSlot>[] slots)
     {
         CollectibleObject source = FloatSourceOf(loc, slots);
@@ -133,8 +146,8 @@ public partial class BEUniversalDisplay
     }
 
     /// <summary>
-    /// A floating item's two tilts and extra turn from the menu, in degrees, and its side-to-side / forward-back move in
-    /// voxels (all 0 when it does not float).
+    /// A floating item's two tilts and extra turn from the menu, in degrees, and its side-to-side / forward-back move
+    /// in voxels (all 0 when it does not float).
     /// </summary>
     (float Tilt, float TiltForward, float Rot, float OffsetX, float OffsetZ) FloatPose(DisplaySlotId loc, KeyValuePair<string, ItemSlot>[] slots)
     {
@@ -166,7 +179,9 @@ public partial class BEUniversalDisplay
         return onBase ? loc.WithY(1f).Encoded : null;
     }
 
-    /// <summary>Server: store (or with <paramref name="tuning"/> null, forget) one spot's settings, for everyone.</summary>
+    /// <summary>
+    /// Server: store (or with <paramref name="tuning"/> null, forget) one spot's settings, for everyone.
+    /// </summary>
     public void SetFloatTuning(string spotId, FloatTuning tuning)
     {
         if (Api?.Side != EnumAppSide.Server || spotId == null) return;
@@ -211,7 +226,9 @@ public partial class BEUniversalDisplay
         tree["floatTuning"] = saved;
     }
 
-    /// <summary>ALWAYS replaced, empty included - the tree is authoritative, as for the stored angles and heights.</summary>
+    /// <summary>
+    /// ALWAYS replaced, empty included - the tree is authoritative, as for the stored angles and heights.
+    /// </summary>
     void ReadFloatTunings(ITreeAttribute tree)
     {
         var next = new Dictionary<string, FloatTuning>();
@@ -229,8 +246,8 @@ public partial class BEUniversalDisplay
     /// <summary>
     /// The floating rules for an aim at a placed item, or false when they do not apply (ordinary stacking decides).
     /// True with <paramref name="allowed"/> false is a refusal: onto a floating item, or a base onto anything but the
-    /// surface. An item onto a base goes straight above it (<paramref name="target"/>), facing the player.
-    /// Shared by TryPut and the ghost (TryResolveStackTargetOn) so the preview cannot disagree with the click.
+    /// surface. An item onto a base goes straight above it (<paramref name="target"/>), facing the player. Shared by
+    /// TryPut and the ghost (TryResolveStackTargetOn) so the preview cannot disagree with the click.
     /// </summary>
     internal bool TryResolveFloatStack(DisplaySlotId aimed, DisplayableAttributes heldAttr, IPlayer player,
                                        out DisplaySlotId target, out float rotDeg, out bool allowed)
@@ -263,7 +280,9 @@ public partial class BEUniversalDisplay
         return true;
     }
 
-    /// <summary>TryPut's floating branch: place onto a base, or refuse as any stack that does not fit is refused.</summary>
+    /// <summary>
+    /// TryPut's floating branch: place onto a base, or refuse as any stack that does not fit is refused.
+    /// </summary>
     bool TryPutFloatStack(IPlayer byPlayer, ItemSlot held, DisplaySlotId target, float rotDeg, bool allowed)
     {
         if (!allowed)
@@ -348,7 +367,10 @@ public partial class BEUniversalDisplay
 
     // ── The motion (client) ──────────────────────────────────────────────
 
-    /// <summary>Client: the floating items drawn moving right now, by slot. Concurrent: the particle thread reads it (FollowHover).</summary>
+    /// <summary>
+    /// Client: the floating items drawn moving right now, by slot. Concurrent: the particle thread reads it
+    /// (FollowHover).
+    /// </summary>
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, FloatingItemRenderer> _hovers = new();
     /// <summary>Client: the stack last seen in each floating slot, so only a newly put item eases up.</summary>
     readonly Dictionary<string, string> _hoverKnown = new();
@@ -429,15 +451,21 @@ public partial class BEUniversalDisplay
         foreach (string gone in _hoverKnown.Keys.Where(id => !seen.Contains(id)).ToList()) _hoverKnown.Remove(gone);
     }
 
-    /// <summary>Any thread: a stored item's particle origin, moved with its copy while that is drawn bobbing and turning.</summary>
+    /// <summary>
+    /// Any thread: a stored item's particle origin, moved with its copy while that is drawn bobbing and turning.
+    /// </summary>
     internal Vec3f FollowHover(string slotId, Vec3f still)
         => still != null && slotId != null && _hovers.TryGetValue(slotId, out FloatingItemRenderer hover) ? hover.Follow(still) : still;
 
-    /// <summary>Client: how far an item's moving copy is lifted off its still height now, in blocks (0 when it is still).</summary>
+    /// <summary>
+    /// Client: how far an item's moving copy is lifted off its still height now, in blocks (0 when it is still).
+    /// </summary>
     internal float HoverLift(string slotId)
         => slotId != null && _hovers.TryGetValue(slotId, out FloatingItemRenderer hover) ? hover.LiftNow : 0f;
 
-    /// <summary>Client: stop drawing one item moving - back into the block's mesh, still, at its hover height.</summary>
+    /// <summary>
+    /// Client: stop drawing one item moving - back into the block's mesh, still, at its hover height.
+    /// </summary>
     void StopHover(string slotId)
     {
         if (!_hovers.TryGetValue(slotId, out FloatingItemRenderer hover)) return;
@@ -460,13 +488,21 @@ public partial class BEUniversalDisplay
     /// <summary>Client: how often to ask again for a redraw that has not started yet, in milliseconds.</summary>
     const int LeftOutRedrawRetryMs = 1000;
 
-    /// <summary>Client: counts each change to which items the block's mesh leaves out (_floatingSlots). Written on the main thread only.</summary>
+    /// <summary>
+    /// Client: counts each change to which items the block's mesh leaves out (_floatingSlots). Written on the main
+    /// thread only.
+    /// </summary>
     volatile int _leftOutVersion;
-    /// <summary>Client: _leftOutVersion as the latest tesselation pass began. Written on the tesselation thread.</summary>
+    /// <summary>
+    /// Client: _leftOutVersion as the latest tesselation pass began. Written on the tesselation thread.
+    /// </summary>
     volatile int _leftOutDrawn;
     long _leftOutRetryAt;
 
-    /// <summary>Client, main thread: call AFTER changing _floatingSlots, so a pass that sees the new version also sees the new set.</summary>
+    /// <summary>
+    /// Client, main thread: call AFTER changing _floatingSlots, so a pass that sees the new version also sees the new
+    /// set.
+    /// </summary>
     void NoteLeftOutChanged()
     {
         _leftOutVersion++;
@@ -478,8 +514,8 @@ public partial class BEUniversalDisplay
 
     /// <summary>
     /// Client, main thread: ask again until the block has really been redrawn since the last change. While the world is
-    /// loading a single redraw request can come too early to count, and the item then shows twice: moving, and still in the
-    /// old mesh, until something else redraws the block. Costs one comparison when nothing is waiting.
+    /// loading a single redraw request can come too early to count, and the item then shows twice: moving, and still in
+    /// the old mesh, until something else redraws the block. Costs one comparison when nothing is waiting.
     /// </summary>
     void RecheckLeftOutRedraw()
     {
@@ -494,8 +530,9 @@ public partial class BEUniversalDisplay
 /// <summary>
 /// One floating spot's settings from the menu (sneak + right-click, GuiDialogFloatTuner): height, tilt and turn in
 /// voxels and degrees (Tilt side to side, TiltForward back and forward), the spin in turns a minute (negative the other
-/// way, 0 still), the bob in voxels and seconds, and the side-to-side (OffsetX) / forward-back (OffsetZ) move in voxels.
-/// Kept by the SPOT, not the item, so a base keeps its settings when its item is swapped; dropped with the base.
+/// way, 0 still), the bob in voxels and seconds, and the side-to-side (OffsetX) / forward-back (OffsetZ) move in
+/// voxels. Kept by the SPOT, not the item, so a base keeps its settings when its item is swapped; dropped with the
+/// base.
 /// </summary>
 public sealed record FloatTuning(float Rise, float Tilt, float Rot, float Spin, float Bob, float BobSeconds, float TiltForward,
                                  float OffsetX = 0f, float OffsetZ = 0f)

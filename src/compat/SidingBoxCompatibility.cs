@@ -8,8 +8,8 @@ using Vintagestory.API.MathTools;
 
 namespace UniversalDisplayLib;
 
-// Optional client compatibility, without a dependency on the Siding assembly.
-// Preserve Siding's shifting, panel marker types, ordering and interactions.
+// Optional client compatibility, without a dependency on the Siding assembly. Preserve Siding's shifting, panel marker
+// types, ordering and interactions.
 public sealed class SidingBoxCompatibility : ModSystem
 {
     const string PatchId = "universaldisplaylib.siding-combined-boxes";

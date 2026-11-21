@@ -21,7 +21,8 @@ namespace UniversalDisplayLib
         static bool looked;
         static MethodInfo gapShiftAt;
         /// <summary>The same method as a direct call - built once; MethodInfo.Invoke allocates on every call and this
-        /// is asked several times a frame (the ghost, the outlines, every filler's boxes). Null: fall back to Invoke.</summary>
+        /// is asked several times a frame (the ghost, the outlines, every filler's boxes). Null: fall back to
+        /// Invoke.</summary>
         static System.Func<BlockPos, Block, ValueTuple<double, double>> direct;
         static bool failed;
 

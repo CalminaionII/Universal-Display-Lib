@@ -5,8 +5,8 @@ namespace UniversalDisplayLib
 {
     internal static class DisplayItemSounds
     {
-        // Some placement routes are server-only, so client-predicted dual-call audio
-        // excludes the only listener who did not already play it. Broadcast once instead.
+        // Some placement routes are server-only, so client-predicted dual-call audio excludes the only listener who did
+        // not already play it. Broadcast once instead.
         internal static void Play(IWorldAccessor world, SoundAttributes sound, Vintagestory.API.Common.Entities.Entity entity)
         {
             if (world?.Side == EnumAppSide.Server) world.PlaySoundAt(sound, entity, null);

@@ -25,8 +25,8 @@ namespace UniversalDisplayLib
     /// </summary>
     public static class TuningFiles
     {
-        /// <summary>One item's tuned state. Either half may be absent — an author who only
-        /// resized something must not have a transform invented for them.</summary>
+        /// <summary>One item's tuned state. Either half may be absent — an author who only resized something must not
+        /// have a transform invented for them.</summary>
         private class Entry
         {
             public Size3f Size;
@@ -34,8 +34,8 @@ namespace UniversalDisplayLib
 
             public string Category = BlockBehaviorDisplaySurfaces.DefaultDisplayCategory;
 
-            /// <summary>The stack type for a TYPE-KEYED item (clutter), null for everything
-            /// else. Decides which of the two output forms this entry is written in.</summary>
+            /// <summary>The stack type for a TYPE-KEYED item (clutter), null for everything else. Decides which of the
+            /// two output forms this entry is written in.</summary>
             public string Type;
         }
 
@@ -54,12 +54,12 @@ namespace UniversalDisplayLib
         private static string filePrefix = "";
 
         /// <summary>
-        /// Where the file lives. `GamePaths.ModConfig` is per-INSTALLATION, not per-machine —
-        /// it follows the data path the running client was launched with, the same as
-        /// `StoreModConfig`, so tuning in the test install writes into the test install.
+        /// Where the file lives. `GamePaths.ModConfig` is per-INSTALLATION, not per-machine — it follows the data path
+        /// the running client was launched with, the same as `StoreModConfig`, so tuning in the test install writes
+        /// into the test install.
         ///
-        /// A subfolder because ModConfig is a shared flat directory — nineteen mods' files in
-        /// the tester — and this is authoring output rather than a setting players edit.
+        /// A subfolder because ModConfig is a shared flat directory — nineteen mods' files in the tester — and this is
+        /// authoring output rather than a setting players edit.
         /// </summary>
         public static string LogDir => System.IO.Path.Combine(GamePaths.ModConfig, "universaldisplaylib");
 
@@ -72,13 +72,12 @@ namespace UniversalDisplayLib
         private const string NL = "\r\n";
 
         /// <summary>
-        /// FIVE decimals, not two. Two was enough for a size in voxels and quietly destroyed
-        /// TRANSFORMS: a 0.005 nudge came out as 0.01 and a 0.001 one as 0, so the micro
-        /// adjustments an author had just made by hand were rounded away on the way to the
-        /// file. Trailing zeros are still dropped, so 5.64 stays 5.64.
+        /// FIVE decimals, not two. Two was enough for a size in voxels and quietly destroyed TRANSFORMS: a 0.005 nudge
+        /// came out as 0.01 and a 0.001 one as 0, so the micro adjustments an author had just made by hand were rounded
+        /// away on the way to the file. Trailing zeros are still dropped, so 5.64 stays 5.64.
         ///
-        /// NEGATIVE ZERO is normalised away too — a tiny negative value formats as "-0",
-        /// which is valid JSON but reads like a mistake in a patch someone else opens.
+        /// NEGATIVE ZERO is normalised away too — a tiny negative value formats as "-0", which is valid JSON but reads
+        /// like a mistake in a patch someone else opens.
         /// </summary>
         public static string Fmt(float v)
         {
@@ -102,9 +101,9 @@ namespace UniversalDisplayLib
             if (string.IsNullOrEmpty(category)) category = BlockBehaviorDisplaySurfaces.DefaultDisplayCategory;
             if (string.IsNullOrEmpty(type)) type = null;
 
-            // TYPE IS PART OF THE KEY for the same reason category is: one collectible covers
-            // every piece of clutter, so keying on (item, category) alone meant tuning a second
-            // pot overwrote the first and the file described only whichever was touched last.
+            // TYPE IS PART OF THE KEY for the same reason category is: one collectible covers every piece of clutter,
+            // so keying on (item, category) alone meant tuning a second pot overwrote the first and the file described
+            // only whichever was touched last.
             var key = (c, type, category);
             if (!entries.TryGetValue(key, out Entry e))
             {
@@ -138,9 +137,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Records what vanilla's transform editor just applied, resolving the target and
-        /// category from the crosshair. Driven by the `onsettransform` event the mod already
-        /// listens to for the live preview, so the value costs nothing extra to obtain.
+        /// Records what vanilla's transform editor just applied, resolving the target and category from the crosshair.
+        /// Driven by the `onsettransform` event the mod already listens to for the live preview, so the value costs
+        /// nothing extra to obtain.
         /// </summary>
         public static void RecordTransformEdit(ICoreClientAPI api)
         {
@@ -212,10 +211,9 @@ namespace UniversalDisplayLib
             var sb = new StringBuilder();
             sb.Append("# ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")).Append(NL);
 
-            // GROUPED BY ITEM FAMILY, because that is the shape a patch takes: ONE
-            // `sizeByType` holding every variant, ONE `transformByType` holding every variant.
-            // A block per item meant tuning five boots produced five fragments to merge by
-            // hand - the exact work this file exists to remove.
+            // GROUPED BY ITEM FAMILY, because that is the shape a patch takes: ONE `sizeByType` holding every variant,
+            // ONE `transformByType` holding every variant. A block per item meant tuning five boots produced five
+            // fragments to merge by hand - the exact work this file exists to remove.
             foreach (var family in GroupByFamily())
             {
                 var members = family.Value;
@@ -249,8 +247,8 @@ namespace UniversalDisplayLib
 
             WriteTypedEntries(sb);
 
-            // A failed write must not escape a hotkey or wheel handler. Losing the numbers is a
-            // nuisance; taking the client down while an author is tuning is not.
+            // A failed write must not escape a hotkey or wheel handler. Losing the numbers is a nuisance; taking the
+            // client down while an author is tuning is not.
             try
             {
                 System.IO.Directory.CreateDirectory(LogDir);
@@ -271,32 +269,28 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// <c>scale</c> when the three axes agree, <c>scaleXYZ</c> when they do not. Both are
-        /// valid in item JSON and the uniform form is what nearly every patch wants; emitting
-        /// scaleXYZ regardless would make every pasted block noisier than what it describes.
-        /// A negative X is what "flip on X" means — the same mirroring vanilla's own transform
-        /// editor applies — so the non-uniform form covers flipping for free.
+        /// <c>scale</c> when the three axes agree, <c>scaleXYZ</c> when they do not. Both are valid in item JSON and
+        /// the uniform form is what nearly every patch wants; emitting scaleXYZ regardless would make every pasted
+        /// block noisier than what it describes. A negative X is what "flip on X" means — the same mirroring vanilla's
+        /// own transform editor applies — so the non-uniform form covers flipping for free.
         /// </summary>
 
 
         /// <summary>
-        /// The second output form, for items whose display data is keyed by STACK TYPE rather
-        /// than by block code - vanilla clutter, and anything else carrying
-        /// <c>TypedDisplayableProps</c>.
+        /// The second output form, for items whose display data is keyed by STACK TYPE rather than by block code -
+        /// vanilla clutter, and anything else carrying <c>TypedDisplayableProps</c>.
         ///
-        /// **It has to be a different FORM, not another key in the same one.** An ordinary item
-        /// is patched at <c>/attributes/displayable/[category]</c> with its variants separated
-        /// by <c>sizeByType</c>. Clutter has no variants at all - its type lives in the
-        /// itemstack - so that shape cannot express it, and a size written there applies to all
-        /// ~100 objects at once. The data lives in the BEHAVIOUR'S properties, so that is where
+        /// **It has to be a different FORM, not another key in the same one.** An ordinary item is patched at
+        /// <c>/attributes/displayable/[category]</c> with its variants separated by <c>sizeByType</c>. Clutter has no
+        /// variants at all - its type lives in the itemstack - so that shape cannot express it, and a size written
+        /// there applies to all ~100 objects at once. The data lives in the BEHAVIOUR'S properties, so that is where
         /// the patch has to go.
         ///
-        /// The pointer path is spelled out because it is the part nobody guesses: a <c>/</c>
-        /// inside a key is <c>~1</c> in a JSON pointer, and <c>/behaviors/N</c> is a positional
-        /// index a game update can move.
+        /// The pointer path is spelled out because it is the part nobody guesses: a <c>/</c> inside a key is <c>~1</c>
+        /// in a JSON pointer, and <c>/behaviors/N</c> is a positional index a game update can move.
         ///
-        /// Nothing is emitted unless something type-keyed was actually tuned, so the file looks
-        /// exactly as it always did for anyone who never touches clutter.
+        /// Nothing is emitted unless something type-keyed was actually tuned, so the file looks exactly as it always
+        /// did for anyone who never touches clutter.
         /// </summary>
         private static void WriteTypedEntries(StringBuilder sb)
         {
@@ -349,9 +343,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Tuned items collected by (family, category), each family's members in the order they
-        /// were tuned. The family is the code with its variant components stripped, so
-        /// `hammer-copper` and `hammer-iron` land together under `game:hammer`.
+        /// Tuned items collected by (family, category), each family's members in the order they were tuned. The family
+        /// is the code with its variant components stripped, so `hammer-copper` and `hammer-iron` land together under
+        /// `game:hammer`.
         /// </summary>
         private static List<KeyValuePair<(string, string), List<(CollectibleObject, Entry)>>> GroupByFamily()
         {
@@ -378,8 +372,8 @@ namespace UniversalDisplayLib
             return result;
         }
 
-        /// <summary>The code with its variant components removed - `game:hammer` for
-        /// `game:hammer-copper`. An item with no variants keeps its whole code.</summary>
+        /// <summary>The code with its variant components removed - `game:hammer` for `game:hammer-copper`. An item with
+        /// no variants keeps its whole code.</summary>
         private static string FamilyCode(CollectibleObject c)
         {
             string path = c.Code.Path;
@@ -397,15 +391,13 @@ namespace UniversalDisplayLib
         /// <summary>
         /// One ByType section: every tuned variant, **then a `*` catch-all LAST**.
         ///
-        /// The order is not cosmetic. `RegistryObjectType.solveByType` (public source,
-        /// `anegostudios/vsessentialsmod`) takes the FIRST matching key and stops -
-        /// *"Replaces for first matched key only"* - so a `*` written above the specific
-        /// entries would swallow every one of them.
+        /// The order is not cosmetic. `RegistryObjectType.solveByType` (public source, `anegostudios/vsessentialsmod`)
+        /// takes the FIRST matching key and stops - *"Replaces for first matched key only"* - so a `*` written above
+        /// the specific entries would swallow every one of them.
         ///
-        /// **The `*` is always emitted**, seeded from the first variant tuned. Without it any
-        /// variant the author did not tune matches nothing, gets no size and no transform, and
-        /// renders wrong - which reads as a broken patch rather than an incomplete one. It is a
-        /// starting point to edit, not a guess to trust.
+        /// **The `*` is always emitted**, seeded from the first variant tuned. Without it any variant the author did
+        /// not tune matches nothing, gets no size and no transform, and renders wrong - which reads as a broken patch
+        /// rather than an incomplete one. It is a starting point to edit, not a guess to trust.
         /// </summary>
         private static void WriteSection(StringBuilder sb, List<(CollectibleObject, Entry)> members,
                                          bool byType, System.Func<Entry, string> body)

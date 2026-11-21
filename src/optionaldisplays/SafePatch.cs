@@ -22,7 +22,9 @@ internal static class SafePatch
         public HarmonyMethod Prefix, Postfix;
     }
 
-    /// <summary>A hook on <paramref name="type"/>.<paramref name="method"/>, found as AccessTools.Method finds it.</summary>
+    /// <summary>
+    /// A hook on <paramref name="type"/>.<paramref name="method"/>, found as AccessTools.Method finds it.
+    /// </summary>
     internal static Hook On(Type type, string method)
     {
         MethodBase target = null;

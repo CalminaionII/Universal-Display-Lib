@@ -7,20 +7,18 @@ using Vintagestory.API.MathTools;
 namespace UniversalDisplayLib;   // CHANGE: the namespace your own code files use (the word after "namespace" at their top)
 
 /// <summary>
-/// Measures a block's box from its own model file - every element where the game draws it (rotation
-/// origin, rotations, scale, children inside their parent), then one box round all of them, turned with
-/// the block (rotateX/Y/Z, as the game turns a written box). Both sides read the same file, so the
-/// server and the client agree. Measured once per model.
+/// Measures a block's box from its own model file - every element where the game draws it (rotation origin, rotations,
+/// scale, children inside their parent), then one box round all of them, turned with the block (rotateX/Y/Z, as the
+/// game turns a written box). Both sides read the same file, so the server and the client agree. Measured once per
+/// model.
 /// </summary>
 public static class AutoBoxesMeasure
 {
     static readonly Dictionary<string, Cuboidf> Cache = new();
 
-    /// <param name="withShapeTurn">
-    /// true (the default): turn the box with the block's facing versions (rotateX/Y/Z, e.g. rotateYByType).
-    /// false: leave that turn out - for a block whose own code turns its model (an angle in the block
-    /// entity), so the box is only turned once, by that code.
-    /// </param>
+    /// <param name="withShapeTurn"> true (the default): turn the box with the block's facing versions (rotateX/Y/Z,
+    /// e.g. rotateYByType). false: leave that turn out - for a block whose own code turns its model (an angle in the
+    /// block entity), so the box is only turned once, by that code. </param>
     public static Cuboidf FromModel(ICoreAPI api, Block block, bool withShapeTurn = true)
     {
         CompositeShape cs = block?.Shape;
@@ -52,8 +50,8 @@ public static class AutoBoxesMeasure
         return new Cuboidf((float)lo[0], (float)lo[1], (float)lo[2], (float)hi[0], (float)hi[1], (float)hi[2]);
     }
 
-    // As the game places an element (ShapeElement, animation version 0), in blocks:
-    // T(origin) * Rx * Ry * Rz * S * T(from - origin); a child's matrix is its parent's times its own.
+    // As the game places an element (ShapeElement, animation version 0), in blocks: T(origin) * Rx * Ry * Rz * S *
+    // T(from - origin); a child's matrix is its parent's times its own.
     static void Walk(ShapeElement e, double[,] parent, HashSet<string> skip, double[] lo, double[] hi)
     {
         if (e == null || (e.Name != null && skip.Contains(e.Name))) return;

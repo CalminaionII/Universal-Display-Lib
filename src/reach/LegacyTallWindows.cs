@@ -31,7 +31,9 @@ namespace UniversalDisplayLib.Reach
             else be.RegisterDelayedCallback(_ => Adopt(be), FirstLookMs);
         }
 
-        /// <summary>Clears any old segment in the window's cells, then lets the window place its fillers (AutoBoxes.Sync).</summary>
+        /// <summary>
+        /// Clears any old segment in the window's cells, then lets the window place its fillers (AutoBoxes.Sync).
+        /// </summary>
         public static void Adopt(BEUniversalDisplay window)
         {
             IBlockAccessor ba = window?.Api?.World?.BlockAccessor;
@@ -59,7 +61,10 @@ namespace UniversalDisplayLib.Reach
             }
         }
 
-        /// <summary>An old upper segment: hand it to the window below it, or - a broken chain with no window under it - remove it.</summary>
+        /// <summary>
+        /// An old upper segment: hand it to the window below it, or - a broken chain with no window under it - remove
+        /// it.
+        /// </summary>
         public static void ConvertSegment(BEUniversalDisplay segment)
         {
             IWorldAccessor world = segment?.Api?.World;

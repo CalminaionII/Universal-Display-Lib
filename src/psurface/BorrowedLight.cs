@@ -7,8 +7,8 @@ using Vintagestory.API.MathTools;
 namespace UniversalDisplayLib
 {
     /// <summary>
-    /// BORROWED LIGHT FOR A DISPLAY THAT BLOCKS LIGHT. A shut shutter absorbs light, so the light IN its own space is
-    /// 0 once no sky shines straight down on it (under a roof). The game's AnimatableRenderer lights the moving parts
+    /// BORROWED LIGHT FOR A DISPLAY THAT BLOCKS LIGHT. A shut shutter absorbs light, so the light IN its own space is 0
+    /// once no sky shines straight down on it (under a roof). The game's AnimatableRenderer lights the moving parts
     /// with exactly that light (GetLightRGBs at its own position), so a shut shutter's leaves drew pitch black; the
     /// still parts are lit from the faces' neighbours and looked right. While the block absorbs light, the moving parts
     /// and the glass layer take the light of the brightest space beside it (or above) instead.
@@ -50,7 +50,9 @@ namespace UniversalDisplayLib
             LightCell.Set(pick.X, pick.Y, pick.Z);
         }
 
-        /// <summary>Every frame, before the moving parts are drawn (PaneAnimTicker): the renderer set to the borrowed light.</summary>
+        /// <summary>
+        /// Every frame, before the moving parts are drawn (PaneAnimTicker): the renderer set to the borrowed light.
+        /// </summary>
         void ApplyBorrowedLight()
         {
             AnimatableRenderer renderer = animUtil?.renderer;

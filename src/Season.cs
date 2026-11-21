@@ -62,8 +62,8 @@ namespace UniversalDisplayLib
             api.Event.RegisterGameTickListener(Tick, 5000, 5000);
             api.Event.PlayerDisconnect += p => { nextAt.Remove(p.PlayerUID); nextCreakAt.Remove(p.PlayerUID); nextBigAt.Remove(p.PlayerUID); };
 
-            // TESTING ONLY, admins: "/udhaunt" haunts a window near you now; "/udhaunt season on|off" forces the week on or
-            // back to the calendar until the server restarts. Not mentioned anywhere players read.
+            // TESTING ONLY, admins: "/udhaunt" haunts a window near you now; "/udhaunt season on|off" forces the week
+            // on or back to the calendar until the server restarts. Not mentioned anywhere players read.
             api.ChatCommands.Create("udhaunt")
                 .WithDescription("Universal Display: test the Halloween windows")
                 .RequiresPrivilege(Privilege.controlserver)
@@ -161,7 +161,9 @@ namespace UniversalDisplayLib
             }
         }
 
-        /// <summary>The big one: a gust of 2-3 windows, and items floating from 2-4 windows starting a second later.</summary>
+        /// <summary>
+        /// The big one: a gust of 2-3 windows, and items floating from 2-4 windows starting a second later.
+        /// </summary>
         bool Big(IPlayer p)
         {
             bool windows = Gust(p, 0, big: true);
@@ -174,7 +176,9 @@ namespace UniversalDisplayLib
         /// <summary>A nearby window flaps open and shut 3 to 5 times.</summary>
         bool Rattle(IPlayer p) => TryNear(p, 6, be => be.HauntRattle(rnd, 3 + rnd.Next(3)));
 
-        /// <summary>A window slams or an item floats - either, at random; the other if nothing near can do the first.</summary>
+        /// <summary>
+        /// A window slams or an item floats - either, at random; the other if nothing near can do the first.
+        /// </summary>
         bool HauntSomething(IPlayer p, int tries) =>
             rnd.Next(2) == 0 ? HauntWindow(p, tries) || HauntItem(p, tries) : HauntItem(p, tries) || HauntWindow(p, tries);
 
@@ -259,7 +263,9 @@ namespace UniversalDisplayLib
 
         long Gap() => Paced(MinGapMs, MaxGapMs);
 
-        /// <summary>A random wait between the two, at the frequency setting's pace (5 = as written, 10 = half as long).</summary>
+        /// <summary>
+        /// A random wait between the two, at the frequency setting's pace (5 = as written, 10 = half as long).
+        /// </summary>
         long Paced(int minMs, int maxMs) => (long)(rnd.Next(minMs, maxMs + 1) / Math.Max(0.1f, WindWeather.Pace));
     }
 
@@ -332,7 +338,8 @@ namespace UniversalDisplayLib
                 double fa = flakes[y * w + x];
                 if (fa > 0.02)
                 {
-                    // an edge texel has clear glass beside it: toward the top left = lit, toward the bottom right = shaded
+                    // an edge texel has clear glass beside it: toward the top left = lit, toward the bottom right =
+                    // shaded
                     bool litSide = Open(x - 1, y) || Open(x, y - 1), farSide = Open(x + 1, y) || Open(x, y + 1);
                     (int r, int g, int b) col;
                     double ca;
@@ -425,7 +432,10 @@ namespace UniversalDisplayLib
             return layout;
         }
 
-        /// <summary>The flakes at this much forming (front) and cold, per texel of a w x h pane: alpha (0 = none there), and the colour shift and brightness of the flake it belongs to.</summary>
+        /// <summary>
+        /// The flakes at this much forming (front) and cold, per texel of a w x h pane: alpha (0 = none there), and the
+        /// colour shift and brightness of the flake it belongs to.
+        /// </summary>
         static (double[] alpha, double[] tint, double[] bright) ChristmasFlakesAt(int w, int h, int pattern, double front, double cold)
         {
             var map = new double[w * h];

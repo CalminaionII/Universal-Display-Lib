@@ -12,8 +12,8 @@ namespace UniversalDisplayLib.OptionalDisplays
     /// <summary>
     /// Ground Display: ground storage the Universal Display Lib way. The block itself is plain JSON
     /// (blocktypes/groundpile.json - the lib's own block and block entity classes with one floor surface); this mod's
-    /// code is the hook that puts that block down instead of the game's 2x2 pile (GroundStorageHook), the ghost on
-    /// bare ground (GroundGhost), shared placement settings and /grounddisplay revert.
+    /// code is the hook that puts that block down instead of the game's 2x2 pile (GroundStorageHook), the ghost on bare
+    /// ground (GroundGhost), shared placement settings and /grounddisplay revert.
     /// </summary>
     public class DisplayPlacementSystem : ModSystem
     {
@@ -46,8 +46,8 @@ namespace UniversalDisplayLib.OptionalDisplays
             GroundSettings.LoadServer(api);
             GroundToggle.StartServer(api);
 
-            // Before taking the mod out: turn every pile in the loaded world back into items on the ground, so nothing is
-            // lost when the block stops existing. Only LOADED chunks - walk round the base first.
+            // Before taking the mod out: turn every pile in the loaded world back into items on the ground, so nothing
+            // is lost when the block stops existing. Only LOADED chunks - walk round the base first.
             if (DisplayFeatures.Ground(api)) api.ChatCommands.Create("grounddisplay")
                 .WithDescription(Lang.Get("universaldisplaylib:cmd-grounddisplay"))
                 .RequiresPrivilege(Privilege.controlserver)

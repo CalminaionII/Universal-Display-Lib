@@ -12,30 +12,28 @@ namespace UniversalDisplayLib
     /// <summary>
     /// In-place block swapping driven by the <c>wrenchSwapTo</c> block attribute.
     ///
-    /// <code>
-    /// "wrenchSwapTo": "windowstorage:windowstorage-awningedge-{state}"
-    /// "wrenchSwapTo": ["windowstorage:windowstorage-awningedge-{state}",
+    /// <code> "wrenchSwapTo": "windowstorage:windowstorage-awningedge-{state}" "wrenchSwapTo":
+    /// ["windowstorage:windowstorage-awningedge-{state}",
     ///                  "windowstorage:windowstorage-hopper-{state}"]
     /// </code>
     ///
-    /// Any <c>{variantcode}</c> placeholder is filled from the current block's own
-    /// variants, so <c>{state}</c> preserves open/closed across the swap.
+    /// Any <c>{variantcode}</c> placeholder is filled from the current block's own variants, so <c>{state}</c>
+    /// preserves open/closed across the swap.
     ///
-    /// Triggered by Ctrl (sprint) + wrench + right-click on a frame or pane box.
-    /// Refuses while anything is stored: the target block has different psurface
-    /// geometry, so the string slot ids would not survive the exchange.
+    /// Triggered by Ctrl (sprint) + wrench + right-click on a frame or pane box. Refuses while anything is stored: the
+    /// target block has different psurface geometry, so the string slot ids would not survive the exchange.
     /// </summary>
     public static class BlockSwapHelper
     {
         private static readonly Regex PlaceholderPattern = new Regex(@"\{([a-zA-Z0-9_]+)\}", RegexOptions.Compiled);
 
         /// <summary>
-        /// The sound a block makes when swapped, from its own <c>attributes.displaySounds.swap</c>,
-        /// falling back to the planks sound this mod has always used.
+        /// The sound a block makes when swapped, from its own <c>attributes.displaySounds.swap</c>, falling back to the
+        /// planks sound this mod has always used.
         ///
-        /// A domain-less path resolves in the BLOCK'S own domain, not <c>game:</c> — so a
-        /// modder naming their own asset gets their own asset, and a vanilla one needs an
-        /// explicit <c>game:</c>. That distinction once left the custom window silent.
+        /// A domain-less path resolves in the BLOCK'S own domain, not <c>game:</c> — so a modder naming their own asset
+        /// gets their own asset, and a vanilla one needs an explicit <c>game:</c>. That distinction once left the
+        /// custom window silent.
         /// </summary>
         private static AssetLocation SwapSound(Block block)
         {
@@ -97,9 +95,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Performs the swap. Server-side only; the client gets it via the block
-        /// update. Returns true when the interaction was consumed, whether or not
-        /// the swap actually happened — a refusal still counts as handled.
+        /// Performs the swap. Server-side only; the client gets it via the block update. Returns true when the
+        /// interaction was consumed, whether or not the swap actually happened — a refusal still counts as handled.
         /// </summary>
         public static bool TrySwap(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, BEUniversalDisplay be)
         {

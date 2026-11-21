@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -9,11 +10,10 @@ namespace UniversalDisplayLib
     /// <summary>
     /// Block class for the psurface window storage prototype.
     ///
-    /// Derives from <see cref="BlockGeneric"/> — this is load-bearing, not
-    /// cosmetic: only BlockGeneric walks the StrongBlockBehavior list and
-    /// aggregates GetSelectionBoxes / GetCollisionBoxes / DoPartialSelection.
-    /// Plain Block silently ignores them, which is why ARL's own box overrides
-    /// never fired on the pre-psurface BlockWindowStorageLib.
+    /// Derives from <see cref="BlockGeneric"/> — this is load-bearing, not cosmetic: only BlockGeneric walks the
+    /// StrongBlockBehavior list and aggregates GetSelectionBoxes / GetCollisionBoxes / DoPartialSelection. Plain Block
+    /// silently ignores them, which is why ARL's own box overrides never fired on the pre-psurface
+    /// BlockWindowStorageLib.
     /// </summary>
     public class BlockUniversalDisplay : BlockGeneric
     {
@@ -31,8 +31,8 @@ namespace UniversalDisplayLib
 
             float angle = SnapPlacementAngle(byPlayer, blockSel);
 
-            // Height detection: every block the window reaches (a tall window's upper blocks) has to be free before any of
-            // it is placed - otherwise it would draw through a ceiling and have no filler there.
+            // Height detection: every block the window reaches (a tall window's upper blocks) has to be free before any
+            // of it is placed - otherwise it would draw through a ceiling and have no filler there.
             Block baseBlock = closedBlock ?? this;
             foreach (var cell in BEUniversalDisplay.ShutCells(world.Api, baseBlock, angle))
             {
@@ -133,16 +133,16 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// A window placed or broken directly below changes which surfaces are covered,
-        /// so the cached selection boxes have to be rebuilt. Runs on both sides.
+        /// A window placed or broken directly below changes which surfaces are covered, so the cached selection boxes
+        /// have to be rebuilt. Runs on both sides.
         /// </summary>
         public override void OnNeighbourBlockChange(IWorldAccessor world, BlockPos pos, BlockPos neibpos)
         {
             base.OnNeighbourBlockChange(world, pos, neibpos);
 
             // needsSupport (the ground pile): the block below stops holding it up -> it breaks and drops what it held,
-            // the same test the game's own ground storage makes before it is placed.
-            // With followSupport anything solid enough to have a collision box holds it (a slab, a chiselled top).
+            // the same test the game's own ground storage makes before it is placed. With followSupport anything solid
+            // enough to have a collision box holds it (a slab, a chiselled top).
             if (world.Side == EnumAppSide.Server && Attributes?["needsSupport"].AsBool(false) == true
                 && neibpos.X == pos.X && neibpos.Z == pos.Z && neibpos.Y == pos.Y - 1
                 && !HoldsUp(world, neibpos))
@@ -192,8 +192,8 @@ namespace UniversalDisplayLib
                 }
                 catch (Exception)
                 {
-                    // Light is non-critical and this runs off-thread during relight;
-                    // fall through to the block default rather than take the world down.
+                    // Light is non-critical and this runs off-thread during relight; fall through to the block default
+                    // rather than take the world down.
                 }
             }
 
@@ -201,15 +201,13 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// True when this window appears in at least one creative tab. A variant only
-        /// reachable by wrench-swapping — an edge position, say — declares its stacks
-        /// with no tabs, so it reports false.
+        /// True when this window appears in at least one creative tab. A variant only reachable by wrench-swapping — an
+        /// edge position, say — declares its stacks with no tabs, so it reports false.
         ///
-        /// Asked of the *closed* variant deliberately. Content keys creative stacks on
-        /// "*-closed", so the open variants have none of their own; testing the block
-        /// as-is made an open main window look unobtainable and drop its edge
-        /// counterpart. Drops are always closed anyway, so the closed form is the one
-        /// whose availability actually matters.
+        /// Asked of the *closed* variant deliberately. Content keys creative stacks on "*-closed", so the open variants
+        /// have none of their own; testing the block as-is made an open main window look unobtainable and drop its edge
+        /// counterpart. Drops are always closed anyway, so the closed form is the one whose availability actually
+        /// matters.
         /// </summary>
         private bool IsObtainableDirectly(IWorldAccessor world)
         {
@@ -220,13 +218,12 @@ namespace UniversalDisplayLib
         /// <summary>
         /// Resolves what this block should drop as.
         ///
-        /// Derived rather than configured: a block that is in no creative tab cannot be
-        /// obtained on its own, so breaking it hands back its wrenchSwapTo counterpart —
-        /// the version that *is* obtainable. Otherwise a player could break an edge
-        /// window and re-place it directly, sidestepping the wrench entirely.
+        /// Derived rather than configured: a block that is in no creative tab cannot be obtained on its own, so
+        /// breaking it hands back its wrenchSwapTo counterpart — the version that *is* obtainable. Otherwise a player
+        /// could break an edge window and re-place it directly, sidestepping the wrench entirely.
         ///
-        /// The optional <c>dropsAs</c> attribute overrides this, using the same
-        /// {variant} substitution as wrenchSwapTo, for cases the rule gets wrong.
+        /// The optional <c>dropsAs</c> attribute overrides this, using the same {variant} substitution as wrenchSwapTo,
+        /// for cases the rule gets wrong.
         /// </summary>
         private Block ResolveDropBlock(IWorldAccessor world)
         {
@@ -246,6 +243,11 @@ namespace UniversalDisplayLib
 
         /// <summary>Drops the obtainable counterpart, always in its closed state.</summary>
         public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, float dropQuantityMultiplier = 1f)
+        {
+            return DropsOf(world, pos, byPlayer, dropQuantityMultiplier);
+        }
+
+        ItemStack[] DropsOf(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, float dropQuantityMultiplier)
         {
             // An upper segment of an old chain window is not an item
             if (Attributes?["legacySegment"].AsBool(false) == true) return Array.Empty<ItemStack>();

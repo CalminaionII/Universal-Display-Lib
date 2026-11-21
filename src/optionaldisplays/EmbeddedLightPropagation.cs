@@ -10,10 +10,9 @@ using Vintagestory.API.Common;
 
 namespace UniversalDisplayLib.OptionalDisplays;
 
-// A carved stone cell still absorbs like its material. Vanilla subtracts that
-// absorption at the source before propagating block light, extinguishing a lamp
-// inside it. Exempt just that source sample in the block-light routines: sunlight
-// and every neighbouring wall keep their normal absorption.
+// A carved stone cell still absorbs like its material. Vanilla subtracts that absorption at the source before
+// propagating block light, extinguishing a lamp inside it. Exempt just that source sample in the block-light routines:
+// sunlight and every neighbouring wall keep their normal absorption.
 internal static class EmbeddedLightPropagation
 {
     static readonly ConcurrentDictionary<(int, int, int), byte> sources = new();
@@ -25,8 +24,8 @@ internal static class EmbeddedLightPropagation
     /// <summary>True while the engine's block-light routines carry the patch.</summary>
     internal static bool Applied { get; private set; }
 
-    // Keep source history until world disposal so queued removals still use the
-    // same propagation radius after the item or its entire host has gone.
+    // Keep source history until world disposal so queued removals still use the same propagation radius after the item
+    // or its entire host has gone.
     internal static void Register(BlockPos position)
     {
         if (Applied) sources[(position.X, position.InternalY, position.Z)] = 0;
@@ -39,10 +38,10 @@ internal static class EmbeddedLightPropagation
 
     /// <summary>
     /// Patches the engine's block-light routines. They live in VintagestoryLib, which is not public and can change in
-    /// any game update, so nothing here may stop the game loading: every target is found before anything is patched,
-    /// a patch that fails takes the ones before it back off, and the result is one warning in the log. Without the
-    /// patch a lamp carved into a block is dimmed by the block's own material, as without this mod - everything else
-    /// in Chiseled Block Display still works. True = applied.
+    /// any game update, so nothing here may stop the game loading: every target is found before anything is patched, a
+    /// patch that fails takes the ones before it back off, and the result is one warning in the log. Without the patch
+    /// a lamp carved into a block is dimmed by the block's own material, as without this mod - everything else in
+    /// Chiseled Block Display still works. True = applied.
     /// </summary>
     internal static bool Apply(Harmony harmony, ILogger logger, Type engine)
     {

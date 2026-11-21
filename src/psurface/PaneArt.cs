@@ -22,7 +22,9 @@ namespace UniversalDisplayLib
     public static partial class PaneArt
     {
         public const int TexelsPerBlock = 32;
-        /// <summary>The shapes' grid: Fine x Fine of it to a picture pixel (64 a block, where the sizes were tuned).</summary>
+        /// <summary>
+        /// The shapes' grid: Fine x Fine of it to a picture pixel (64 a block, where the sizes were tuned).
+        /// </summary>
         const int Fine = 2;
         const int FineTexelsPerBlock = TexelsPerBlock * Fine;
         public const int FrostSteps = 16;
@@ -36,7 +38,9 @@ namespace UniversalDisplayLib
 
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
-        /// <summary>A picture (BGRA ints as made here) as PNG bytes - RGBA, 8 bits, no filtering - for BitmapCreateFromPng.</summary>
+        /// <summary>
+        /// A picture (BGRA ints as made here) as PNG bytes - RGBA, 8 bits, no filtering - for BitmapCreateFromPng.
+        /// </summary>
         public static byte[] ToPng(int[] bgra, int w, int h)
         {
             var raw = new byte[h * (w * 4 + 1)];
@@ -136,9 +140,9 @@ namespace UniversalDisplayLib
         static GameTile[] snowTiles = { new(236, 240, 246, 255) };
 
         /// <summary>
-        /// Client start: reads the game textures the pictures are coloured from. <paramref name="read"/> hands back a file's
-        /// bytes by its path in the game's assets ("textures/block/...png"), or null. Pictures made before this use the
-        /// stand-in colours - so the texture caches are cleared here too.
+        /// Client start: reads the game textures the pictures are coloured from. <paramref name="read"/> hands back a
+        /// file's bytes by its path in the game's assets ("textures/block/...png"), or null. Pictures made before this
+        /// use the stand-in colours - so the texture caches are cleared here too.
         /// </summary>
         public static void LoadGameTextures(Func<string, byte[]> read)
         {
@@ -172,7 +176,9 @@ namespace UniversalDisplayLib
             catch (Exception) { return null; }
         }
 
-        /// <summary>A steady random 0-1 for a texel - the ragged, pixel-by-pixel edge (no smooth ramp, no outline).</summary>
+        /// <summary>
+        /// A steady random 0-1 for a texel - the ragged, pixel-by-pixel edge (no smooth ramp, no outline).
+        /// </summary>
         static double Hash01(int x, int y, int seed)
         {
             uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ (uint)(seed * 83492791);
@@ -192,7 +198,9 @@ namespace UniversalDisplayLib
         static readonly Finish GrimeFinish = new(0.8, 0.12, 0.3, 0, true);
         static readonly Finish SnowFinish = new(0.7, 0.06, 0, 0.05, false);   // no rim: it made the drift and flakes look dirty
 
-        /// <summary>A picture (BGRA ints as made here) through the vanilla-style finish - a new array, the same size.</summary>
+        /// <summary>
+        /// A picture (BGRA ints as made here) through the vanilla-style finish - a new array, the same size.
+        /// </summary>
         static int[] VanillaFinish(int[] px, int w, int h, Finish f, int seed)
         {
             var A = new double[w * h];
@@ -257,7 +265,9 @@ namespace UniversalDisplayLib
 
         sealed class FrostPattern
         {
-            /// <summary>The freeze order, ranked 0-1: step n of FrostSteps freezes the texels below n / FrostSteps.</summary>
+            /// <summary>
+            /// The freeze order, ranked 0-1: step n of FrostSteps freezes the texels below n / FrostSteps.
+            /// </summary>
             public float[,] Order;
             /// <summary>How far in from the edges / corners each texel is, in fine TEXELS (0 at the frame).</summary>
             public float[,] Edge;
@@ -275,7 +285,9 @@ namespace UniversalDisplayLib
         static readonly Dictionary<(int, int, int, bool), FrostPattern> frostPatterns = new();
         const double FingerReachTexels = 13.0;   // the longest a crystal finger runs in: about three voxels
 
-        /// <summary>Smooth random values over a w x h grid, varying over about <paramref name="cell"/> texels.</summary>
+        /// <summary>
+        /// Smooth random values over a w x h grid, varying over about <paramref name="cell"/> texels.
+        /// </summary>
         static float[,] ValueNoise(int w, int h, int cell, Random rnd)
         {
             int gw = w / cell + 2, gh = h / cell + 2;
@@ -310,7 +322,8 @@ namespace UniversalDisplayLib
             return Math.Min(edge, corner * 0.85);
         }
 
-        /// <param name="fingers">The crystal fingers running in ahead of the front - the frost's; the storm grime has none (they drew thin dark twigs).</param>
+        /// <param name="fingers">The crystal fingers running in ahead of the front - the frost's; the storm grime has
+        /// none (they drew thin dark twigs).</param>
         static FrostPattern FrostPatternFor(int w, int h, int pattern, bool fingers = true)
         {
             lock (frostPatterns)
@@ -323,7 +336,8 @@ namespace UniversalDisplayLib
             for (int c = 0; c < 4; c++) cornerWeight[c] = 0.7 + rnd.NextDouble() * 0.5;   // some corners lead more than others
             float[,] large = ValueNoise(w, h, 14, rnd), mid = ValueNoise(w, h, 6, rnd), fine = ValueNoise(w, h, 3, rnd);
             float[,] wobbleX = ValueNoise(w, h, 10, rnd), wobbleY = ValueNoise(w, h, 10, rnd);
-            // late spots: places that freeze last, so the clear glass left is scattered rather than one hole in the middle
+            // late spots: places that freeze last, so the clear glass left is scattered rather than one hole in the
+            // middle
             var spots = new List<(double x, double y, double r, double late)>();
             int spotCount = Math.Max(3, w * h / 450);
             for (int s = 0; s < spotCount; s++)
@@ -394,7 +408,10 @@ namespace UniversalDisplayLib
         /// </summary>
         public static int[] Frost(int w, int h, int step, int pattern, int thick) => CoverPixels(w, h, step, pattern, thick, 1);
 
-        /// <summary>The milky frost cover (alpha times <paramref name="cover"/>) as a finished picture: BGRA, through VanillaFinish.</summary>
+        /// <summary>
+        /// The milky frost cover (alpha times <paramref name="cover"/>) as a finished picture: BGRA, through
+        /// VanillaFinish.
+        /// </summary>
         static int[] CoverPixels(int w, int h, int step, int pattern, int thick, double cover)
         {
             var (a, r, g, b) = FrostCover(w, h, step, pattern, thick, cover);
@@ -441,7 +458,9 @@ namespace UniversalDisplayLib
             return (ca, cr, cg, cb);
         }
 
-        /// <summary>The thin spots: centre and radius in picture pixels, away from the frame - seeded per size and pattern.</summary>
+        /// <summary>
+        /// The thin spots: centre and radius in picture pixels, away from the frame - seeded per size and pattern.
+        /// </summary>
         static List<(double x, double y, double r)> FrostGapsFor(int w, int h, int pattern)
         {
             var gaps = new List<(double, double, double)>();
@@ -519,8 +538,8 @@ namespace UniversalDisplayLib
         static double Smooth01(double t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
         /// <summary>
-        /// Temporal storm grime forming step <paramref name="step"/> (1-GrimeSteps) at thickness <paramref name="thick"/> (0 to
-        /// GrimeThickLevels - 1) of pattern <paramref name="pattern"/> for a w x h pane, BGRA.
+        /// Temporal storm grime forming step <paramref name="step"/> (1-GrimeSteps) at thickness <paramref
+        /// name="thick"/> (0 to GrimeThickLevels - 1) of pattern <paramref name="pattern"/> for a w x h pane, BGRA.
         /// </summary>
         public static int[] StormGrime(int w, int h, int step, int pattern, int thick)
         {
@@ -540,7 +559,8 @@ namespace UniversalDisplayLib
                 double rim = Math.Pow(Math.Clamp(1 - order.Edge[x * Fine, y * Fine] / IceThickTexels, 0, 1), 0.9);
                 var rust = rustTile.At(x, y);
                 var grime = grimeTile.At(x, y);
-                // 0 - 1 in a light-dust patch: a ragged edge pixel by pixel, grains of dust left inside it, and its thinness uneven
+                // 0 - 1 in a light-dust patch: a ragged edge pixel by pixel, grains of dust left inside it, and its
+                // thinness uneven
                 double thin = Smooth01((thinPatches[x * Fine, y * Fine] + (Hash01(x, y, pattern * 7 + 4) - 0.5) * 0.12
                                         - (0.53 + 0.08 * strength)) / 0.1);
                 if (Hash01(x, y, pattern * 7 + 5) < 0.3) thin *= 0.35;
@@ -561,8 +581,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// A picture worked out on the fine grid (2w x 2h) brought down to w x h: each pixel the strongest alpha of its 2x2
-        /// (a one-texel flake keeps its strength), coloured from <paramref name="tiles"/> - the game's snow - at its spot.
+        /// A picture worked out on the fine grid (2w x 2h) brought down to w x h: each pixel the strongest alpha of its
+        /// 2x2 (a one-texel flake keeps its strength), coloured from <paramref name="tiles"/> - the game's snow - at
+        /// its spot.
         /// </summary>
         static int[] FromFine(int[] fine, int w, int h, GameTile[] tiles, int pattern)
         {
@@ -751,18 +772,20 @@ namespace UniversalDisplayLib
 
         // ---- rain ----
         // RUNNING RAIN: RainLevels strengths x RainPatterns layouts x BEUniversalDisplay.DropFrames frames, RainSize
-        // square, one pixel the game's own size, flipped by the glass layer while it rains on the glass. Vertical streaks
-        // of different lengths and strengths, one pixel wide, each led by a brighter bead with a glint just above it and
-        // fading up behind it. They are spread evenly across the width, ordered so even light rain covers the whole block:
-        // a pane only shows the part of the picture behind it, and clumped streaks would leave some panes with none.
+        // square, one pixel the game's own size, flipped by the glass layer while it rains on the glass. Vertical
+        // streaks of different lengths and strengths, one pixel wide, each led by a brighter bead with a glint just
+        // above it and fading up behind it. They are spread evenly across the width, ordered so even light rain covers
+        // the whole block: a pane only shows the part of the picture behind it, and clumped streaks would leave some
+        // panes with none.
         //
         // Drops come and go: each LANDS (one frame of a brighter pixel), sits as a one-pixel bead, then fades. Its next
         // life is somewhere else, at a staggered time, so at any moment some land, some sit and some clear. They lie a
         // little thicker in patches, never touch each other and never sit on a streak's line.
         //
-        // Streaks run 2 or 4 pixels a frame, a whole number of heights over the loop, so it has no jump. The picture wraps
-        // top to bottom and side to side, so the blocks of a big window run on into each other. A heavier level keeps
-        // everything of a lighter one. Each frame is made the first time it is drawn (GlassLayerRenderer.RainTexture).
+        // Streaks run 2 or 4 pixels a frame, a whole number of heights over the loop, so it has no jump. The picture
+        // wraps top to bottom and side to side, so the blocks of a big window run on into each other. A heavier level
+        // keeps everything of a lighter one. Each frame is made the first time it is drawn
+        // (GlassLayerRenderer.RainTexture).
         public const int RainSize = 32;
         public const int RainLevels = 3, RainPatterns = 3;
         const int RainLives = 2;   // of each drop, a loop
@@ -778,7 +801,9 @@ namespace UniversalDisplayLib
 
         static int RainWrap(int v) => (v % RainSize + RainSize) % RainSize;
 
-        /// <summary>0..n-1 ordered so every first few are spread out across the width: each next one in the widest gap left.</summary>
+        /// <summary>
+        /// 0..n-1 ordered so every first few are spread out across the width: each next one in the widest gap left.
+        /// </summary>
         static List<int> SpreadOrder(int n)
         {
             var order = new List<int> { 0 };
@@ -881,7 +906,10 @@ namespace UniversalDisplayLib
             px[i] = ColorUtil.ToRgba((int)(total * 255), Mix(colour.r, v >> 16 & 0xFF), Mix(colour.g, v >> 8 & 0xFF), Mix(colour.b, v & 0xFF));
         }
 
-        /// <summary>One frame of the rain, RainSize square, BGRA. <paramref name="level"/> 0 light to 2 heavy; <paramref name="pattern"/> and <paramref name="frame"/> from 0.</summary>
+        /// <summary>
+        /// One frame of the rain, RainSize square, BGRA. <paramref name="level"/> 0 light to 2 heavy; <paramref
+        /// name="pattern"/> and <paramref name="frame"/> from 0.
+        /// </summary>
         public static int[] Rain(int level, int pattern, int frame)
         {
             RainLayout layout = RainLayoutFor(pattern);
@@ -911,9 +939,9 @@ namespace UniversalDisplayLib
         // ---- damp wood ----
         // RAIN SOAKS THE WOOD, CREEPING LIKE THE FROST: a dark see-through film over the outside wood of a window or
         // shutter, in DampSteps. The wood goes wet first along streaks where the water runs down, then in patches that
-        // spread and join until it is soaked; it dries back the same way. A slightly darker edge at the wet front.
-        // Laid once per block (DampSize square, tiling), each block one of DampPatterns, flipped or not (GlassLayer),
-        // so the patches never sit at the same height in every block.
+        // spread and join until it is soaked; it dries back the same way. A slightly darker edge at the wet front. Laid
+        // once per block (DampSize square, tiling), each block one of DampPatterns, flipped or not (GlassLayer), so the
+        // patches never sit at the same height in every block.
 
         public const int DampSize = 32;
         public const int DampSteps = 16, DampPatterns = 3;

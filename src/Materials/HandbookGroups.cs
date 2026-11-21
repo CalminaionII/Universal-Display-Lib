@@ -12,29 +12,24 @@ using Vintagestory.GameContent;
 namespace UniversalDisplayLib.Handbook
 {
     /// <summary>
-    /// COMPACT HANDBOOK - one handbook page for many stacks of one block or item, its list icon flipping through them one a
-    /// second, instead of a page per stack. Stands alone: it needs nothing else from the kit, so a mod can carry just this file
-    /// (<c>install-kit.py ... --handbook-only</c>).
-    /// <code>
-    /// // client, before the handbook is built (AssetsFinalize or StartClientSide):
-    /// HandbookGroups.Apply(capi, Mod.Info.ModID + ".handbookgroups");
+    /// COMPACT HANDBOOK - one handbook page for many stacks of one block or item, its list icon flipping through them
+    /// one a second, instead of a page per stack. Stands alone: it needs nothing else from the kit, so a mod can carry
+    /// just this file (<c>install-kit.py ... --handbook-only</c>). <code> // client, before the handbook is built
+    /// (AssetsFinalize or StartClientSide): HandbookGroups.Apply(capi, Mod.Info.ModID + ".handbookgroups");
     /// HandbookGroups.Register(item);                                         // one page for all of the item's stacks
     /// HandbookGroups.Register(item, stack => CreatureOf(stack),              // or one page per creature
     ///                               stack => Lang.Get("mymod:figurine-of", CreatureName(stack)));
-    /// </code>
-    /// OR IN JSON, no code per block - in the block's or item's attributes (needs <c>Apply</c> with your mod id, which the
-    /// whole kit's MaterialsSystem already does):
-    /// <code>"attributes": { "handbookGroup": { "by": "types/wood", "title": "mymod:chair-group", "names": "game:material-{0}" } }</code>
-    /// <c>by</c> - the stack attribute (a path, or a list of paths) whose value picks the page; left out, one page for all.
-    /// <c>title</c> - a lang key, {0}, {1}... = those values; <c>names</c> - a lang key pattern turning a value into its name
-    /// ("oak" -> "Oak"), else the value with a capital.
-    /// A stack's own page code still opens its group with that stack showing, so H on an item and links in recipes land on
-    /// the right one. The group's search text is its title. Each mod carrying this file groups only its own.
-    /// <para>SECTIONS OF YOUR OWN - text after Created by on a page, worked out when it is first drawn:</para>
-    /// <code>
-    /// HandbookGroups.AddMadeWith(item, capi => InstalledMaterials().Select(m => m.Source ?? "game"));   // "Can be made with: Vanilla, Pewter"
-    /// HandbookGroups.AddSection(item, "mymod:cast-title", capi => "...");                               // anything else
-    /// </code>
+    /// </code> OR IN JSON, no code per block - in the block's or item's attributes (needs <c>Apply</c> with your mod
+    /// id, which the whole kit's MaterialsSystem already does): <code>"attributes": { "handbookGroup": { "by":
+    /// "types/wood", "title": "mymod:chair-group", "names": "game:material-{0}" } }</code> <c>by</c> - the stack
+    /// attribute (a path, or a list of paths) whose value picks the page; left out, one page for all. <c>title</c> - a
+    /// lang key, {0}, {1}... = those values; <c>names</c> - a lang key pattern turning a value into its name ("oak" ->
+    /// "Oak"), else the value with a capital. A stack's own page code still opens its group with that stack showing, so
+    /// H on an item and links in recipes land on the right one. The group's search text is its title. Each mod carrying
+    /// this file groups only its own. <para>SECTIONS OF YOUR OWN - text after Created by on a page, worked out when it
+    /// is first drawn:</para> <code> HandbookGroups.AddMadeWith(item, capi => InstalledMaterials().Select(m => m.Source
+    /// ?? "game"));   // "Can be made with: Vanilla, Pewter" HandbookGroups.AddSection(item, "mymod:cast-title", capi
+    /// => "...");                               // anything else </code>
     /// </summary>
     public static class HandbookGroups
     {
@@ -58,10 +53,11 @@ namespace UniversalDisplayLib.Handbook
         private static string[] jsonDomains = Array.Empty<string>();
 
         /// <summary>
-        /// Group this block's or item's handbook pages. <paramref name="groupKey"/>: stacks with the same answer share a page
-        /// (null = one page for all of them). <paramref name="title"/>: the page's name from its first stack (null = the
-        /// block's or item's own name). <paramref name="extraStacks"/>: stacks that get handbook pages (joining their groups)
-        /// WITHOUT being in the creative tab - every metal on a figurine's page while creative shows a few.
+        /// Group this block's or item's handbook pages. <paramref name="groupKey"/>: stacks with the same answer share
+        /// a page (null = one page for all of them). <paramref name="title"/>: the page's name from its first stack
+        /// (null = the block's or item's own name). <paramref name="extraStacks"/>: stacks that get handbook pages
+        /// (joining their groups) WITHOUT being in the creative tab - every metal on a figurine's page while creative
+        /// shows a few.
         /// </summary>
         public static void Register(CollectibleObject collectible, System.Func<ItemStack, string> groupKey = null, System.Func<ItemStack, string> title = null,
             IEnumerable<ItemStack> extraStacks = null)
@@ -71,8 +67,8 @@ namespace UniversalDisplayLib.Handbook
 
         /// <summary>
         /// Client: put the two handbook patches in, once per mod. Undo with <see cref="Remove"/> (Dispose).
-        /// <paramref name="jsonDomain"/>: your mod id - its blocks and items with a JSON <c>handbookGroup</c> are grouped too
-        /// ("*" = every mod's, for a library).
+        /// <paramref name="jsonDomain"/>: your mod id - its blocks and items with a JSON <c>handbookGroup</c> are
+        /// grouped too ("*" = every mod's, for a library).
         /// </summary>
         public static void Apply(ICoreClientAPI capi, string harmonyId, string jsonDomain = null)
         {
@@ -109,13 +105,15 @@ namespace UniversalDisplayLib.Handbook
         }
 
         private static readonly ConditionalWeakTable<CollectibleObject, List<Section>> sections = new();
-        /// <summary>The sections last put on a collectible's handbook behaviour - replaced on every page built.</summary>
+        /// <summary>
+        /// The sections last put on a collectible's handbook behaviour - replaced on every page built.
+        /// </summary>
         private static readonly ConditionalWeakTable<CollectibleObject, ExtraHandbookSection[]> shown = new();
 
         /// <summary>
-        /// A section of your own on this block's or item's handbook page, right after Created by. <paramref name="title"/>: a
-        /// lang key or the text itself. <paramref name="text"/>: worked out as each page is drawn (so installed mods are known)
-        /// - null or empty = no section on that page. Needs <c>Apply</c>.
+        /// A section of your own on this block's or item's handbook page, right after Created by. <paramref
+        /// name="title"/>: a lang key or the text itself. <paramref name="text"/>: worked out as each page is drawn (so
+        /// installed mods are known) - null or empty = no section on that page. Needs <c>Apply</c>.
         /// </summary>
         public static void AddSection(CollectibleObject collectible, string title, System.Func<ICoreClientAPI, string> text)
         {
@@ -133,10 +131,10 @@ namespace UniversalDisplayLib.Handbook
         }
 
         /// <summary>
-        /// The "Can be made with: Vanilla, Pewter" section, as Universal Display's "handbookMods": <paramref name="sources"/>
-        /// gives the mod id of every material the block or item can be made of that is INSTALLED now ("game" = the game's).
-        /// Named the game's first, then each mod by its own name. Lang (your mod's domain): <c>handbook-mods-title</c>,
-        /// <c>handbook-source-game</c> - else "Can be made with" / "Vanilla".
+        /// The "Can be made with: Vanilla, Pewter" section, as Universal Display's "handbookMods": <paramref
+        /// name="sources"/> gives the mod id of every material the block or item can be made of that is INSTALLED now
+        /// ("game" = the game's). Named the game's first, then each mod by its own name. Lang (your mod's domain):
+        /// <c>handbook-mods-title</c>, <c>handbook-source-game</c> - else "Can be made with" / "Vanilla".
         /// </summary>
         public static void AddMadeWith(CollectibleObject collectible, System.Func<ICoreClientAPI, IEnumerable<string>> sources)
         {
@@ -146,7 +144,9 @@ namespace UniversalDisplayLib.Handbook
                 capi => SourcesText(capi, sources(capi), domain));
         }
 
-        /// <summary>"Vanilla, Pewter": the game's first ("game", "" or null), then each mod's name, each once.</summary>
+        /// <summary>
+        /// "Vanilla, Pewter": the game's first ("game", "" or null), then each mod's name, each once.
+        /// </summary>
         public static string SourcesText(ICoreClientAPI capi, IEnumerable<string> sources, string langDomain)
         {
             var list = (sources ?? Enumerable.Empty<string>()).Select(s => string.IsNullOrEmpty(s) ? "game" : s).Distinct()
@@ -179,7 +179,8 @@ namespace UniversalDisplayLib.Handbook
                 string title = section.Title != null && Lang.HasTranslation(section.Title) ? Lang.Get(section.Title) : section.Title;
                 made.Add(new ExtraHandbookSection { Title = title, Text = text });
             }
-            // the behaviour is shared by all the collectible's pages: take this mod's sections from the last page off first
+            // the behaviour is shared by all the collectible's pages: take this mod's sections from the last page off
+            // first
             var others = (handbook.ExtraHandBookSections ?? Array.Empty<ExtraHandbookSection>()).Where(s => before == null || !before.Contains(s));
             handbook.ExtraHandBookSections = others.Concat(made).ToArray();
             lock (gate) shown.AddOrUpdate(collectible, made.ToArray());
@@ -197,7 +198,9 @@ namespace UniversalDisplayLib.Handbook
             return rule;
         }
 
-        /// <summary>The rule a block's or item's <c>attributes.handbookGroup</c> describes, or null (none, or another mod's).</summary>
+        /// <summary>
+        /// The rule a block's or item's <c>attributes.handbookGroup</c> describes, or null (none, or another mod's).
+        /// </summary>
         private static Rule JsonRule(CollectibleObject collectible)
         {
             string[] domains;
@@ -227,7 +230,9 @@ namespace UniversalDisplayLib.Handbook
             };
         }
 
-        /// <summary>The value at a slash path in a stack's attributes ("types/wood"), as text; null if there is none.</summary>
+        /// <summary>
+        /// The value at a slash path in a stack's attributes ("types/wood"), as text; null if there is none.
+        /// </summary>
         private static string ValueAt(Vintagestory.API.Datastructures.ITreeAttribute tree, string path)
         {
             Vintagestory.API.Datastructures.IAttribute node = null;
@@ -296,11 +301,11 @@ namespace UniversalDisplayLib.Handbook
     }
 
     /// <summary>
-    /// After the game made one page per stack (vssurvivalmod ModSystemSurvivalHandbook.onCreatePagesAsync): the pages of each
-    /// registered group become ONE page, where the first of them stood; their page codes are kept as aliases.
+    /// After the game made one page per stack (vssurvivalmod ModSystemSurvivalHandbook.onCreatePagesAsync): the pages
+    /// of each registered group become ONE page, where the first of them stood; their page codes are kept as aliases.
     /// </summary>
-    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise apply
-    // the kit's patches a second time. The kit applies each one by name (see the Apply methods).
+    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise
+    // apply the kit's patches a second time. The kit applies each one by name (see the Apply methods).
     public static class HandbookGroupsCreatePatch
     {
         private sealed class GroupIndex
@@ -312,8 +317,8 @@ namespace UniversalDisplayLib.Handbook
         public static void Postfix(ICoreClientAPI ___capi, ref List<GuiHandbookPage> __result)
         {
             if (__result == null) return;
-            // Register's extraStacks: a page each (then grouped like the rest, so their codes become aliases too), once per
-            // collectible, skipping any the creative tab already gave a page
+            // Register's extraStacks: a page each (then grouped like the rest, so their codes become aliases too), once
+            // per collectible, skipping any the creative tab already gave a page
             var existingCodes = new HashSet<string>(__result.Select(p => p.PageCode));
             var expanded = new HashSet<CollectibleObject>();
             var extras = new List<GuiHandbookPage>();
@@ -384,8 +389,9 @@ namespace UniversalDisplayLib.Handbook
     }
 
     /// <summary>
-    /// The sections of <see cref="HandbookGroups.AddSection"/>: vssurvivalmod CollectibleBehaviorHandbookTextAndExtraInfo
-    /// .addCreatedByInfo runs as a page is built, before its extra sections are drawn, so a section added here shows on it.
+    /// The sections of <see cref="HandbookGroups.AddSection"/>: vssurvivalmod
+    /// CollectibleBehaviorHandbookTextAndExtraInfo .addCreatedByInfo runs as a page is built, before its extra sections
+    /// are drawn, so a section added here shows on it.
     /// </summary>
     // No [HarmonyPatch] attribute on purpose (see HandbookGroupsCreatePatch).
     public static class HandbookSectionsPatch
@@ -398,8 +404,8 @@ namespace UniversalDisplayLib.Handbook
     }
 
     /// <summary>A grouped stack's own page code opens its group, showing that stack.</summary>
-    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise apply
-    // the kit's patches a second time. The kit applies each one by name (see the Apply methods).
+    // No [HarmonyPatch] attribute on purpose: a host mod that applies PatchAll to its own assembly would otherwise
+    // apply the kit's patches a second time. The kit applies each one by name (see the Apply methods).
     public static class HandbookGroupsOpenPatch
     {
         public static void Prefix(GuiDialogHandbook __instance, ICoreClientAPI ___capi,

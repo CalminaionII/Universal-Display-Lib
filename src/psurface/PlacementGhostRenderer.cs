@@ -25,31 +25,30 @@ namespace UniversalDisplayLib
         private readonly ICoreClientAPI capi;
 
         /// <summary>
-        /// GPU meshes, uploaded once and reused. Uploading per frame is not an option, and
-        /// these are NOT the block entity's cached MeshData — that lives CPU-side for the
-        /// chunk mesher. Every one of these must be disposed; a leaked MeshRef is a real
-        /// crash source rather than merely untidy.
+        /// GPU meshes, uploaded once and reused. Uploading per frame is not an option, and these are NOT the block
+        /// entity's cached MeshData — that lives CPU-side for the chunk mesher. Every one of these must be disposed; a
+        /// leaked MeshRef is a real crash source rather than merely untidy.
         /// </summary>
         private readonly Dictionary<string, MultiTextureMeshRef> uploaded =
             new Dictionary<string, MultiTextureMeshRef>();
 
         /// <summary>
-        /// Render-loop exceptions are logged ONCE. The particle hooks taught this the hard
-        /// way: something that fires continuously and logs every time buries the log and
-        /// costs more than the feature is worth. A ghost is decoration and is never worth
-        /// a crash or a flooded log.
+        /// Render-loop exceptions are logged ONCE. The particle hooks taught this the hard way: something that fires
+        /// continuously and logs every time buries the log and costs more than the feature is worth. A ghost is
+        /// decoration and is never worth a crash or a flooded log.
         /// </summary>
         private bool loggedFailure;
 
         /// <summary>
-        /// Discard threshold while the ghost is drawn, and the value the standard shader is
-        /// put back to afterwards. <c>DefaultAlphaTest</c> is not a guess — it is the
-        /// initialiser in the shipped shader source, <c>assets/game/shaders/standard.fsh</c>:
-        /// <code>uniform float alphaTest = 0.001;</code>
+        /// Discard threshold while the ghost is drawn, and the value the standard shader is put back to afterwards.
+        /// <c>DefaultAlphaTest</c> is not a guess — it is the initialiser in the shipped shader source,
+        /// <c>assets/game/shaders/standard.fsh</c>: <code>uniform float alphaTest = 0.001;</code>
         /// </summary>
         private const float GhostAlphaTest = 0.05f;
 
-        /// <summary>How many ghost meshes are kept on the GPU before the lot is dropped and rebuilt as needed.</summary>
+        /// <summary>
+        /// How many ghost meshes are kept on the GPU before the lot is dropped and rebuilt as needed.
+        /// </summary>
         private const int MaxUploaded = 128;
         private const float DefaultAlphaTest = 0.001f;
 
@@ -83,9 +82,8 @@ namespace UniversalDisplayLib
             committedUntil = Environment.TickCount64 + 1000;
         }
 
-        // The reset packet can arrive before the inventory/terrain update. Do not
-        // redraw that same placement at angle zero in between. A new stack level,
-        // another target, or the bounded timeout ends the handoff immediately.
+        // The reset packet can arrive before the inventory/terrain update. Do not redraw that same placement at angle
+        // zero in between. A new stack level, another target, or the bounded timeout ends the handoff immediately.
         internal static bool AwaitingPlacement(BlockPos position, string slot, long now)
         {
             if (committedPosition == null || committedSlot == null) return false;
@@ -132,7 +130,8 @@ namespace UniversalDisplayLib
             if (loggedFailure) return;
 
             IClientPlayer player = capi.World.Player;
-            // as the window owning the aimed box sees it (a stack reaching above its shelf is aimed at through a filler)
+            // as the window owning the aimed box sees it (a stack reaching above its shelf is aimed at through a
+            // filler)
             BlockSelection blockSel = BEUniversalDisplay.WindowSelection(capi.World.BlockAccessor, player?.CurrentBlockSelection);
             if (blockSel == null) return;
 
@@ -151,8 +150,8 @@ namespace UniversalDisplayLib
 
             if (AwaitingPlacement(be.Pos, loc.Encoded, Environment.TickCount64)) return;
 
-            // loc.Encoded, NOT blockSel.SelectionBoxId — when stacking they differ, and the
-            // target is the one the item is going to occupy.
+            // loc.Encoded, NOT blockSel.SelectionBoxId — when stacking they differ, and the target is the one the item
+            // is going to occupy.
             if (!be.TryBuildGhost(loc.Encoded, held, dattr, rotDeg,
                                   out MeshData meshData, out float[] slotMatrix))
             {
@@ -218,9 +217,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Keyed the way the block entity keys its own item meshes — collectible code plus
-        /// any <c>displayable.shape</c> override — because that is exactly what decides the
-        /// geometry. Keying on the code alone would show a garment worn rather than folded.
+        /// Keyed the way the block entity keys its own item meshes — collectible code plus any <c>displayable.shape</c>
+        /// override — because that is exactly what decides the geometry. Keying on the code alone would show a garment
+        /// worn rather than folded.
         /// </summary>
         private MultiTextureMeshRef GetOrUpload(ItemSlot held, DisplayableAttributes dattr, MeshData meshData)
         {
@@ -310,16 +309,13 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The same item with whatever is inside it taken out, or null if there was nothing
-        /// to take out.
+        /// The same item with whatever is inside it taken out, or null if there was nothing to take out.
         ///
-        /// `contents` is the attribute vanilla containers keep their inventory in — liquid
-        /// containers, crocks and meals all use it — so removing it gives the empty vessel
-        /// without needing to know which kind of container this is.
+        /// `contents` is the attribute vanilla containers keep their inventory in — liquid containers, crocks and meals
+        /// all use it — so removing it gives the empty vessel without needing to know which kind of container this is.
         ///
-        /// Returning null when there is no `contents` matters: without that check a failure
-        /// unrelated to contents would retry an identical mesh, fail identically, and do it
-        /// again on the next frame.
+        /// Returning null when there is no `contents` matters: without that check a failure unrelated to contents would
+        /// retry an identical mesh, fail identically, and do it again on the next frame.
         /// </summary>
         private static ItemSlot EmptiedCopy(ItemSlot held)
         {
@@ -332,41 +328,35 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Gives a mesh the texture-id tracking that <c>UploadMultiTextureMesh</c> requires,
-        /// if it arrived without any. Returns the mesh unchanged when it is already fine,
-        /// which is the overwhelming majority.
+        /// Gives a mesh the texture-id tracking that <c>UploadMultiTextureMesh</c> requires, if it arrived without any.
+        /// Returns the mesh unchanged when it is already fine, which is the overwhelming majority.
         ///
-        /// WHY THIS IS NEEDED. `UploadMultiTextureMesh` calls `MeshData.SplitByTextureId`,
-        /// whose first line is
+        /// WHY THIS IS NEEDED. `UploadMultiTextureMesh` calls `MeshData.SplitByTextureId`, whose first line is
         ///
         ///     MeshData[] array = new MeshData[TextureIds.Length];
         ///
-        /// so a mesh with a null `TextureIds` is a bare NullReferenceException with nothing
-        /// saying which field was missing. **Liquid containers are the case that hits it** —
-        /// a bucket with water in it. Contained meshes in general are fine: a bowl of food
-        /// goes through the same `IContainedMeshSource` path and ghosts correctly, so this
-        /// is about how the liquid content mesh is built, not about contained meshes.
+        /// so a mesh with a null `TextureIds` is a bare NullReferenceException with nothing saying which field was
+        /// missing. **Liquid containers are the case that hits it** — a bucket with water in it. Contained meshes in
+        /// general are fine: a bowl of food goes through the same `IContainedMeshSource` path and ghosts correctly, so
+        /// this is about how the liquid content mesh is built, not about contained meshes.
         ///
-        /// Chunk meshing never noticed because `mesher.AddMeshData` does not split by
-        /// texture id — only uploading as a standalone GPU mesh does.
+        /// Chunk meshing never noticed because `mesher.AddMeshData` does not split by texture id — only uploading as a
+        /// standalone GPU mesh does.
         ///
-        /// THE CLONE IS LOAD-BEARING. That MeshData is the block entity's own cached item
-        /// mesh, reused for chunk rendering; writing `TextureIds` onto it would reach back
-        /// into geometry we do not own. Shared mutable state is exactly the kind of bug
-        /// this codebase keeps paying for.
+        /// THE CLONE IS LOAD-BEARING. That MeshData is the block entity's own cached item mesh, reused for chunk
+        /// rendering; writing `TextureIds` onto it would reach back into geometry we do not own. Shared mutable state
+        /// is exactly the kind of bug this codebase keeps paying for.
         ///
-        /// The single id assumes the mesh sits on the FIRST block-atlas page. True unless a
-        /// modpack has enough textures to spill the atlas across several pages, in which
-        /// case a liquid ghost could show the wrong page's texture — visibly odd, but not a
-        /// crash, and only on the ghost.
+        /// The single id assumes the mesh sits on the FIRST block-atlas page. True unless a modpack has enough textures
+        /// to spill the atlas across several pages, in which case a liquid ghost could show the wrong page's texture —
+        /// visibly odd, but not a crash, and only on the ghost.
         /// </summary>
         private MeshData Uploadable(MeshData meshData)
         {
             meshData = GhostMeshUpload.Prepare(meshData);
             int idCount = meshData.TextureIds?.Length ?? 0;
 
-            // Already fine: one id short-circuits, and several ids WITH the per-face map
-            // split correctly.
+            // Already fine: one id short-circuits, and several ids WITH the per-face map split correctly.
             if (idCount == 1) return meshData;
             if (idCount > 1 && meshData.TextureIndices != null) return meshData;
 
@@ -383,12 +373,11 @@ namespace UniversalDisplayLib
             //                            `else` branch of SplitByTextureId, and it
             //                            dereferences TextureIndices inside its lambda.
             //
-            // One id makes SplitByTextureId short-circuit to `this` and never read
-            // TextureIndices at all, so the mesh uploads whole and renders bound to that
-            // single atlas page.
+            // One id makes SplitByTextureId short-circuit to `this` and never read TextureIndices at all, so the mesh
+            // uploads whole and renders bound to that single atlas page.
             //
-            // Keeping the mesh's OWN first id where it has one, rather than assuming page
-            // 0, so a container already pointing at the right page keeps pointing at it.
+            // Keeping the mesh's OWN first id where it has one, rather than assuming page 0, so a container already
+            // pointing at the right page keeps pointing at it.
             copy.TextureIds = new[]
             {
                 idCount > 0 ? meshData.TextureIds[0] : capi.BlockTextureAtlas.AtlasTextures[0].TextureId
@@ -398,9 +387,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The slot matrix from the block entity is block-local (0..1 inside the block), so
-        /// it has to be lifted into world space relative to the camera before rendering —
-        /// the same job the chunk mesher does for us everywhere else.
+        /// The slot matrix from the block entity is block-local (0..1 inside the block), so it has to be lifted into
+        /// world space relative to the camera before rendering — the same job the chunk mesher does for us everywhere
+        /// else.
         /// </summary>
         private void Draw(BlockPos pos, float[] slotMatrix, MultiTextureMeshRef meshRef, bool fits)
         {
@@ -409,44 +398,42 @@ namespace UniversalDisplayLib
 
             IStandardShaderProgram prog = null;
 
-            // TRY/FINALLY IS NOT OPTIONAL HERE, and this crashed the client once for the
-            // want of it. PreparedStandardShader BINDS the standard shader and Stop()
-            // releases it, so anything throwing in between leaves it bound for good — the
-            // outer catch then swallows the exception and the NEXT system to call Use()
+            // TRY/FINALLY IS NOT OPTIONAL HERE, and this crashed the client once for the want of it.
+            // PreparedStandardShader BINDS the standard shader and Stop() releases it, so anything throwing in between
+            // leaves it bound for good — the outer catch then swallows the exception and the NEXT system to call Use()
             // dies instead of us:
             //
             //   InvalidOperationException: Already a different shader (standard) in use!
             //     at ShaderProgramBase.Use()
             //     at SystemRenderParticles.OnRenderFrame3D
             //
-            // Nothing in that report names this mod. Global GL state has to be handed back
-            // on every path out, including the failing ones.
+            // Nothing in that report names this mod. Global GL state has to be handed back on every path out, including
+            // the failing ones.
             try
             {
                 rpi.GlToggleBlend(true);
 
                 prog = rpi.PreparedStandardShader(pos.X, pos.Y, pos.Z);
 
-                // Red when it will not place, matching the outline box exactly. Both read
-                // the same fit test, so they can never disagree about it.
+                // Red when it will not place, matching the outline box exactly. Both read the same fit test, so they
+                // can never disagree about it.
                 float alpha = UniversalDisplayLibConfig.Current?.PlacementGhostAlpha ?? 0.5f;
                 prog.RgbaTint = fits
                     ? new Vec4f(1f, 1f, 1f, alpha)
                     : new Vec4f(1f, 0.35f, 0.35f, alpha);
 
-                // No shading variation on a preview: it is meant to read as a hologram of
-                // the item rather than as the item itself sitting there.
+                // No shading variation on a preview: it is meant to read as a hologram of the item rather than as the
+                // item itself sitting there.
                 //
-                // Which of these have to be PUT BACK afterwards is not a matter of taste —
-                // it is whatever `PreparedStandardShader` does not reset for the next caller.
-                // Decompiled (RenderAPIGame, 1.22.5) it resets RgbaTint, RgbaAmbientIn,
-                // RgbaLightIn, RgbaFogIn, NormalShaded, ExtraGlow, FogMinIn, FogDensityIn,
-                // DontWarpVertices, AddRenderFlags, ExtraZOffset, OverlayOpacity,
-                // DamageEffect, ExtraGodray and ProjectionMatrix — so everything above this
-                // line is safe to leave dirty and is cleaned up for the next user.
+                // Which of these have to be PUT BACK afterwards is not a matter of taste — it is whatever
+                // `PreparedStandardShader` does not reset for the next caller. Decompiled (RenderAPIGame, 1.22.5) it
+                // resets RgbaTint, RgbaAmbientIn, RgbaLightIn, RgbaFogIn, NormalShaded, ExtraGlow, FogMinIn,
+                // FogDensityIn, DontWarpVertices, AddRenderFlags, ExtraZOffset, OverlayOpacity, DamageEffect,
+                // ExtraGodray and ProjectionMatrix — so everything above this line is safe to leave dirty and is
+                // cleaned up for the next user.
                 //
-                // It does NOT reset alphaTest or ssaoAttn, and the standard shader is a
-                // SINGLE SHARED PROGRAM whose uniforms persist for the rest of the session.
+                // It does NOT reset alphaTest or ssaoAttn, and the standard shader is a SINGLE SHARED PROGRAM whose
+                // uniforms persist for the rest of the session.
                 prog.NormalShaded = 0;
                 prog.ExtraGodray = 0f;
 
@@ -455,10 +442,9 @@ namespace UniversalDisplayLib
                 // nothing. Kept explicit rather than relying on another system to have tidied up.
                 prog.SsaoAttn = 0f;
 
-                // alphaTest is the one that DOES leak, and it is set deliberately: the ghost
-                // is drawn at ~0.5 tint alpha, so the shader's own 0.001 default keeps a
-                // fringe of nearly invisible texels that read as dirt around the preview.
-                // 0.05 discards them. Restored in the finally.
+                // alphaTest is the one that DOES leak, and it is set deliberately: the ghost is drawn at ~0.5 tint
+                // alpha, so the shader's own 0.001 default keeps a fringe of nearly invisible texels that read as dirt
+                // around the preview. 0.05 discards them. Restored in the finally.
                 prog.AlphaTest = GhostAlphaTest;
 
                 // VS Siding moves a block in a wall's space off the panel - the ghost follows (SidingShift)

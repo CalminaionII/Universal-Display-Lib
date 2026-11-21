@@ -4,9 +4,8 @@ using Vintagestory.API.MathTools;
 
 namespace UniversalDisplayLib;
 
-// Siding 1.4.1 creates fresh panel arrays for decks/steps. Its identity-keyed
-// Combined cache retains a full host copy for each one. Keep only the latest
-// combination per immutable host array, comparing the small panel tail by value.
+// Siding 1.4.1 creates fresh panel arrays for decks/steps. Its identity-keyed Combined cache retains a full host copy
+// for each one. Keep only the latest combination per immutable host array, comparing the small panel tail by value.
 internal sealed class SidingCombinedBoxes
 {
     readonly ConditionalWeakTable<Cuboidf[], Entry> entries = new();

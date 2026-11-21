@@ -7,29 +7,25 @@ namespace UniversalDisplayLib
     /// <summary>
     /// Guards a crash in vanilla's own <c>BlockBehaviorDisplay.placingItemsPreview</c>.
     ///
-    /// That method reads the player's GLOBAL <c>CurrentBlockSelection</c> and indexes its own
-    /// <c>PlacementSurfaces</c> with the surface index decoded from it:
+    /// That method reads the player's GLOBAL <c>CurrentBlockSelection</c> and indexes its own <c>PlacementSurfaces</c>
+    /// with the surface index decoded from it:
     ///
-    /// <code>
-    /// SlotLocation loc = decodeSlotid(capi.World.Player.CurrentBlockSelection?.SelectionBoxId);
-    /// if (loc == null) return true;
-    /// string displayType = PlacementSurfaces[loc.PlacementSurfaceIndex].DisplayCategory ?? "shelf";
+    /// <code> SlotLocation loc = decodeSlotid(capi.World.Player.CurrentBlockSelection?.SelectionBoxId); if (loc ==
+    /// null) return true; string displayType = PlacementSurfaces[loc.PlacementSurfaceIndex].DisplayCategory ?? "shelf";
     /// </code>
     ///
-    /// But the selection can belong to a DIFFERENT block than the one being evaluated — the
-    /// raytrace calls GetSelectionBoxes on each candidate in turn while CurrentBlockSelection
-    /// still holds whatever the player was last aimed at. Aim at a block with three placement
-    /// surfaces, then let the trace evaluate one with fewer, and it indexes past the end:
-    /// IndexOutOfRangeException from the render thread, which takes the client down.
+    /// But the selection can belong to a DIFFERENT block than the one being evaluated — the raytrace calls
+    /// GetSelectionBoxes on each candidate in turn while CurrentBlockSelection still holds whatever the player was last
+    /// aimed at. Aim at a block with three placement surfaces, then let the trace evaluate one with fewer, and it
+    /// indexes past the end: IndexOutOfRangeException from the render thread, which takes the client down.
     ///
-    /// It is a latent bug in vanilla. Our blocks make it likelier: we keep our
-    /// slot ids format-identical to vanilla's so its decoder parses them, and we ship
-    /// three-surface blocks (the display unit and the vanilla pane shelf).
+    /// It is a latent bug in vanilla. Our blocks make it likelier: we keep our slot ids format-identical to vanilla's
+    /// so its decoder parses them, and we ship three-surface blocks (the display unit and the vanilla pane shelf).
     ///
-    /// The fix returns exactly what vanilla returns on its own unresolvable-slot path, and
-    /// only when the index is genuinely out of range, so nothing else changes behaviour.
-    /// Fixing it here rather than by changing the id format because those ids are inventory
-    /// keys persisted in the block entity — reformatting them would orphan stored items.
+    /// The fix returns exactly what vanilla returns on its own unresolvable-slot path, and only when the index is
+    /// genuinely out of range, so nothing else changes behaviour. Fixing it here rather than by changing the id format
+    /// because those ids are inventory keys persisted in the block entity — reformatting them would orphan stored
+    /// items.
     /// </summary>
     public static class VanillaDisplayBoundsPatch
     {
@@ -45,7 +41,8 @@ namespace UniversalDisplayLib
             _capi = capi;
             _harmony = new Harmony(HarmonyId);
             // ONLY this guard - PatchAll on the whole assembly would apply every [HarmonyPatch] class in the mod,
-            // including any added later without meaning it to run here (the Materials Kit avoids the attribute for that)
+            // including any added later without meaning it to run here (the Materials Kit avoids the attribute for
+            // that)
             _harmony.CreateClassProcessor(typeof(PlacingItemsPreviewGuard)).Patch();
         }
 

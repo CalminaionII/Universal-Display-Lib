@@ -46,8 +46,8 @@ public partial class BEUniversalDisplay
         }, "udl-embedded-effects");
     }
 
-    // Only called by the main-thread tick, interaction, or queued load task.
-    // Lighting/particle workers consume the published snapshot below, never slots.
+    // Only called by the main-thread tick, interaction, or queued load task. Lighting/particle workers consume the
+    // published snapshot below, never slots.
     public void RefreshEmbeddedEffects()
     {
         if (!IsEmbedded || Api == null || inv?.Api == null || _removed) return;

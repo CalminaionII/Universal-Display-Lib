@@ -28,10 +28,14 @@ namespace UniversalDisplayLib
 
         /// <summary>Panes the wind can move, worked out once per block from its model.</summary>
         bool[] _windPanes;
-        /// <summary>Of those, the ones that open flat against the wall (External Shutter leaves) - they bang in a storm.</summary>
+        /// <summary>
+        /// Of those, the ones that open flat against the wall (External Shutter leaves) - they bang in a storm.
+        /// </summary>
         bool[] _foldsFlat;
 
-        /// <summary>Whether pane <paramref name="pane"/> opens folding flat against the wall (WindPane works it out).</summary>
+        /// <summary>
+        /// Whether pane <paramref name="pane"/> opens folding flat against the wall (WindPane works it out).
+        /// </summary>
         public bool FoldsFlat(int pane) => WindPane(pane) && _foldsFlat != null && pane < _foldsFlat.Length && _foldsFlat[pane];
         int _windPanesFor = -1;
 
@@ -56,7 +60,10 @@ namespace UniversalDisplayLib
             return !groups.Any(g => !g.SealsRoom && !string.IsNullOrEmpty(g.AnimOpen));
         }
 
-        /// <summary>Whether the latch locks pane <paramref name="pane"/>: a pane that seals the room, or a number that is no pane at all.</summary>
+        /// <summary>
+        /// Whether the latch locks pane <paramref name="pane"/>: a pane that seals the room, or a number that is no
+        /// pane at all.
+        /// </summary>
         public bool PaneLatched(int pane)
         {
             if (!_latched) return false;
@@ -65,9 +72,10 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Server: may this player undo the latch (or restyle the window under it)? Whoever latched it, a creative-mode player,
-        /// an admin - and inside a land claim anyone who may build there, who could break the window anyway, so a latch cannot
-        /// lock a claim's owner out of their own window. On unclaimed land it stays with whoever latched it.
+        /// Server: may this player undo the latch (or restyle the window under it)? Whoever latched it, a creative-mode
+        /// player, an admin - and inside a land claim anyone who may build there, who could break the window anyway, so
+        /// a latch cannot lock a claim's owner out of their own window. On unclaimed land it stays with whoever latched
+        /// it.
         /// </summary>
         public bool MayUnlatch(IPlayer byPlayer)
         {
@@ -80,11 +88,13 @@ namespace UniversalDisplayLib
                    && claims.TestAccess(byPlayer, Pos, EnumBlockAccessFlags.BuildOrBreak) == EnumWorldAccessResponse.Granted;
         }
 
-        /// <summary>The pane a "pane{n}" or "frame{n}-..." box belongs to, else -1 (the same reading as the click).</summary>
+        /// <summary>
+        /// The pane a "pane{n}" or "frame{n}-..." box belongs to, else -1 (the same reading as the click).
+        /// </summary>
         static int PaneOfBox(string boxId)
         {
             if (boxId == null) return -1;
-            if (boxId.StartsWith("pane", StringComparison.Ordinal) && int.TryParse(boxId.Substring(4), out int p)) return p;
+            if (boxId.StartsWith("pane", StringComparison.Ordinal) && PaneOfBoxId(boxId, out int p)) return p;
             if (boxId.StartsWith("frame", StringComparison.Ordinal))
             {
                 int dash = boxId.IndexOf('-');
@@ -94,7 +104,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Server: latch a shut window, or unlatch it (<see cref="MayUnlatch"/>). The latch's click either way; a refusal says why.
+        /// Server: latch a shut window, or unlatch it (<see cref="MayUnlatch"/>). The latch's click either way; a
+        /// refusal says why.
         /// </summary>
         public void ToggleLatch(IPlayer byPlayer)
         {
@@ -171,41 +182,40 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Server: the glass RATTLING in its frame in the wind - a few quick, quiet clinks of glass, high and light,
-        /// 50-110 ms apart. Only a block with glass (its materials' "glass" kind); latched ones too.
+        /// Server: the glass knocking in its frame in the wind (<paramref name="strength"/>: 0 a strong breeze, 1 a
+        /// storm). Each nearby player's game plays it at their own volume (WindSounds). Only a block with glass (its
+        /// materials' "glass" kind); latched ones too.
         /// </summary>
-        public bool WindRattle(Random rnd)
+        public bool WindRattle(Random rnd, float strength = 0f)
         {
             if (_removed || Api?.Side != EnumAppSide.Server || GlassCodes.Count == 0) return false;
-            double x = Pos.X + 0.5, y = Pos.Y + 0.5, z = Pos.Z + 0.5;
-            // A BETTER RATTLE: the loose frame - the reed trap's shake, about 0.85 s of rattling, quiet and a little
-            // high - with two or three short ceramic clinks on top for the glass
-            Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/reedtrapshake" + (1 + rnd.Next(3))), x, y, z, null,
-                1.15f + (float)rnd.NextDouble() * 0.2f, 12f, 0.25f);
-            int clinks = 2 + rnd.Next(2), delay = 60 + rnd.Next(80);
-            for (int c = 0; c < clinks; c++)
-            {
-                float pitch = 1.7f + (float)rnd.NextDouble() * 0.4f, volume = 0.08f + (float)rnd.NextDouble() * 0.06f;
-                RegisterDelayedCallback(_ =>
-                {
-                    if (!_removed) Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/ceramichit"), x, y, z, null, pitch, 10f, volume);
-                }, delay);
-                delay += 120 + rnd.Next(160);
-            }
+            SendWindSound(WindSounds.Rattle, strength, WindSounds.RattleRange, rnd);
             return true;
         }
 
         /// <summary>
-        /// Server: a window creaking in the wind (WindWeather) - SHORT creaks only, quieter than the haunting's.
-        /// Latched ones too.
+        /// Server: a window creaking in the wind (WindWeather) - SHORT creaks only, quieter than the haunting's. Played
+        /// by each nearby player's game at their own volume (WindSounds). Latched ones too.
         /// </summary>
-        public bool WindCreak(Random rnd)
+        public bool WindCreak(Random rnd, float strength = 0f)
         {
             if (_removed || Api?.Side != EnumAppSide.Server || !CanOpen) return false;
-            string[] creaks = { "woodcreak_1", "woodcreak_2", "woodcreak_3", "woodcreak_4" };
-            Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/creak/" + creaks[rnd.Next(creaks.Length)]),
-                Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, 0.9f + (float)rnd.NextDouble() * 0.2f, 16f, 0.4f + (float)rnd.NextDouble() * 0.1f);
+            SendWindSound(WindSounds.Creak, Math.Max(0f, strength), WindSounds.CreakRange, rnd);
             return true;
+        }
+
+        void SendWindSound(int kind, float strength, float range, Random rnd)
+        {
+            double x = Pos.X + 0.5, y = Pos.Y + 0.5, z = Pos.Z + 0.5;
+            IServerPlayer[] near = Api.World.AllOnlinePlayers.OfType<IServerPlayer>()
+                .Where(p => p.ConnectionState == EnumClientState.Playing && p.Entity != null
+                            && p.Entity.Pos.SquareDistanceTo(x, y, z) <= range * range)
+                .ToArray();
+            if (near.Length == 0) return;
+            UniversalDisplayLibMod.ServerChannel?.SendPacket(new WindSoundPacket
+            {
+                X = Pos.X, Y = Pos.Y, Z = Pos.Z, Kind = kind, Strength = strength, Seed = rnd.Next()
+            }, near);
         }
 
         /// <summary>
@@ -243,7 +253,8 @@ namespace UniversalDisplayLib
                         most = Math.Max(most, hi - lo);
                     }
                     swings[i] = most - shutDepth > 2f / 16f;
-                    // where it ENDS no deeper than shut, though it swings out on the way: it folds flat against the wall
+                    // where it ENDS no deeper than shut, though it swings out on the way: it folds flat against the
+                    // wall
                     float openDepth = Math.Max(depthIsX ? open.X2 : open.Z2, depthIsX ? shut.X2 : shut.Z2)
                                       - Math.Min(depthIsX ? open.X1 : open.Z1, depthIsX ? shut.X1 : shut.Z1);
                     folds[i] = swings[i] && openDepth - shutDepth <= 2f / 16f;

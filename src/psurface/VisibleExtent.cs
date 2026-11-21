@@ -30,7 +30,10 @@ namespace UniversalDisplayLib
     /// </summary>
     public static class VisibleExtent
     {
-        /// <summary>A texel at least this opaque (0-255) is seen. Faint glass still counts; a cut-out sheet's clear part does not.</summary>
+        /// <summary>
+        /// A texel at least this opaque (0-255) is seen. Faint glass still counts; a cut-out sheet's clear part does
+        /// not.
+        /// </summary>
         const int AlphaCutoff = 24;
 
         /// <summary>Cells per side of the UV grid each atlas page is indexed by.</summary>
@@ -77,8 +80,9 @@ namespace UniversalDisplayLib
         public static void Stop() => Start(null);
 
         /// <summary>
-        /// Client: what an item's display mesh was built from - its textures and shapes are then named before its extent is
-        /// taken. <paramref name="displayShape"/>: a display shape drawn instead of the item's own (a folded garment).
+        /// Client: what an item's display mesh was built from - its textures and shapes are then named before its
+        /// extent is taken. <paramref name="displayShape"/>: a display shape drawn instead of the item's own (a folded
+        /// garment).
         /// </summary>
         public static void NoteOwner(MeshData mesh, CollectibleObject collectible, CompositeShape displayShape)
         {
@@ -87,8 +91,8 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// The visible extent of <paramref name="mesh"/> in its own space - {x1, y1, z1, x2, y2, z2} - or null when nothing in
-        /// it could be traced to a texture (the caller then takes every vertex, as before). Any thread.
+        /// The visible extent of <paramref name="mesh"/> in its own space - {x1, y1, z1, x2, y2, z2} - or null when
+        /// nothing in it could be traced to a texture (the caller then takes every vertex, as before). Any thread.
         /// </summary>
         public static float[] Of(MeshData mesh)
         {
@@ -170,8 +174,8 @@ namespace UniversalDisplayLib
             while (y0 < y1 && mask.Count(x0, y0, x1, y0 + 1) == 0) y0++;
             while (y1 > y0 && mask.Count(x0, y1 - 1, x1, y1) == 0) y1--;
 
-            // back to atlas UV, then onto the face. A shape face's UV rectangle only partly covering a texel range rounds out
-            // to whole texels above, so clamp back inside what the face actually shows.
+            // back to atlas UV, then onto the face. A shape face's UV rectangle only partly covering a texel range
+            // rounds out to whole texels above, so clamp back inside what the face actually shows.
             float u0 = Math.Max(pos.x1 + x0 / (float)mask.W * pw, pos.x1 + minX / mask.W * pw);
             float u1 = Math.Min(pos.x1 + x1 / (float)mask.W * pw, pos.x1 + maxX / mask.W * pw);
             float w0 = Math.Max(pos.y1 + y0 / (float)mask.H * ph, pos.y1 + minY / mask.H * ph);
@@ -184,7 +188,9 @@ namespace UniversalDisplayLib
             a.Add(mesh, u1, w1, b);
         }
 
-        /// <summary>UV -> position on a face: affine through three of its corners whose UVs are not in a line.</summary>
+        /// <summary>
+        /// UV -> position on a face: affine through three of its corners whose UVs are not in a line.
+        /// </summary>
         struct Affine
         {
             public int P0, P1, P2;
@@ -270,7 +276,9 @@ namespace UniversalDisplayLib
 
         static int Cell(float f) => Math.Clamp((int)(f * GridCells), 0, GridCells - 1);
 
-        /// <summary>Every position on the block and item atlases, by page and UV cell. Rebuilt when a texture is added.</summary>
+        /// <summary>
+        /// Every position on the block and item atlases, by page and UV cell. Rebuilt when a texture is added.
+        /// </summary>
         static Dictionary<int, List<TextureAtlasPosition>[]> Grids(ICoreClientAPI api)
         {
             TextureAtlasPosition[] block = api.BlockTextureAtlas.Positions, item = api.ItemTextureAtlas.Positions;
@@ -300,8 +308,9 @@ namespace UniversalDisplayLib
         // ── Naming textures ──────────────────────────────────────────────────
 
         /// <summary>
-        /// Once per world: every item's and block's own textures and the textures of its shape - what the game put in the
-        /// atlases at load. A mesh built from something else (a mod's own mesh code) is still traced if it uses any of these.
+        /// Once per world: every item's and block's own textures and the textures of its shape - what the game put in
+        /// the atlases at load. A mesh built from something else (a mod's own mesh code) is still traced if it uses any
+        /// of these.
         /// </summary>
         static void NameEverything(ICoreClientAPI api)
         {
@@ -321,7 +330,8 @@ namespace UniversalDisplayLib
         static void NameOwnerTextures(ICoreClientAPI api, Owner owner)
         {
             NameCollectible(api, owner.Collectible);
-            // its own shapes read from disk if the game has not kept them - once per item, not for every item in the world
+            // its own shapes read from disk if the game has not kept them - once per item, not for every item in the
+            // world
             foreach (CompositeShape cs in new[] { owner.DisplayShape, ShapeOf(owner.Collectible), (owner.Collectible as Block)?.Shape })
                 if (cs?.Base != null) NameShape(api, cs.Base, fromDisk: true);
 
@@ -348,8 +358,9 @@ namespace UniversalDisplayLib
         static CompositeShape ShapeOf(CollectibleObject c) => c is Item i ? i.Shape : (c as Block)?.ShapeInventory ?? (c as Block)?.Shape;
 
         /// <summary>
-        /// A shape's textures. <paramref name="fromDisk"/>: read the file if the game has not kept the shape - false for the
-        /// once-per-world pass over every item, which would otherwise read thousands of files on the first item placed.
+        /// A shape's textures. <paramref name="fromDisk"/>: read the file if the game has not kept the shape - false
+        /// for the once-per-world pass over every item, which would otherwise read thousands of files on the first item
+        /// placed.
         /// </summary>
         static void NameShape(ICoreClientAPI api, AssetLocation shapeBase, bool fromDisk)
         {

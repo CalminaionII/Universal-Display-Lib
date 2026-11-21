@@ -15,8 +15,9 @@ namespace UniversalDisplayLib
         bool IsPartOfOwner(BlockPos cell);
 
         /// <summary>
-        /// Whether that space takes the owner's light (goes dark with a shut External Shutter). Its own spaces by default;
-        /// a window narrows it to where its real body is, so thin trim reaching past it does not shade the space beside.
+        /// Whether that space takes the owner's light (goes dark with a shut External Shutter). Its own spaces by
+        /// default; a window narrows it to where its real body is, so thin trim reaching past it does not shade the
+        /// space beside.
         /// </summary>
         bool TakesLightAt(BlockPos cell) => IsPartOfOwner(cell);
     }
@@ -32,7 +33,9 @@ namespace UniversalDisplayLib
     {
         public const string DarkCode = "universaldisplaylib:autoboxesfillerdark";
 
-        /// <summary>Server: call after AutoBoxes.Sync and after the owner's block changed (open/closed variant, wrench swap).</summary>
+        /// <summary>
+        /// Server: call after AutoBoxes.Sync and after the owner's block changed (open/closed variant, wrench swap).
+        /// </summary>
         public static void Match(IWorldAccessor world, BlockPos owner, IAutoBoxesPartOfOwner own, IEnumerable<(int x, int y, int z)> held)
         {
             if (world?.Side != EnumAppSide.Server || owner == null || own == null || held == null) return;

@@ -10,9 +10,8 @@ namespace UniversalDisplayLib
     /// A free-placement surface parsed from a shape element named
     /// <c>psurface&lt;index&gt;-w&lt;width&gt;-h&lt;height&gt;-d&lt;length&gt;[-&lt;category&gt;]</c>.
     ///
-    /// Deliberately mirrors vanilla's <c>DisplaySurface</c> naming and slot-id
-    /// format so shapes authored for cabinets work here unchanged — but this is
-    /// our own parse, so it can carry extra per-surface data and is not tied to
+    /// Deliberately mirrors vanilla's <c>DisplaySurface</c> naming and slot-id format so shapes authored for cabinets
+    /// work here unchanged — but this is our own parse, so it can carry extra per-surface data and is not tied to
     /// BlockBehaviorDisplay.
     /// </summary>
     public class DisplaySurface
@@ -31,17 +30,34 @@ namespace UniversalDisplayLib
         public string DisplayCategory;
 
         /// <summary>
-        /// Which way items on this surface start facing, in degrees about Y, worked out
-        /// from where the surface sits rather than declared anywhere.
+        /// A surface inside a moving part (a drawer): the frameBoxGroups pane whose open animation moves it, else -1.
+        /// VoxelPosition / VoxelEnd are then where it is at rest (shut). See MovingSurfaces.cs.
+        /// </summary>
+        public int MovingPane = -1;
+
+        /// <summary>
+        /// How the surface moves from rest to fully open: column-major, in blocks, in the block's own unturned frame.
+        /// </summary>
+        public float[] OpenPose;
+
+        /// <summary>
+        /// The elements it sits inside, outermost first (empty at the top level) - the animator joint is found from
+        /// these.
+        /// </summary>
+        public string[] ParentNames = Array.Empty<string>();
+
+        public bool IsMoving => MovingPane >= 0 && OpenPose != null;
+
+        /// <summary>
+        /// Which way items on this surface start facing, in degrees about Y, worked out from where the surface sits
+        /// rather than declared anywhere.
         ///
-        /// A surface occupies one side of the block, so the side it is on is the side it
-        /// faces: the larger of its X and Z displacement from the block centre wins, and
-        /// its sign gives the direction. Items default to facing +Z, so +Z needs no turn
-        /// and -Z needs half a turn.
+        /// A surface occupies one side of the block, so the side it is on is the side it faces: the larger of its X and
+        /// Z displacement from the block centre wins, and its sign gives the direction. Items default to facing +Z, so
+        /// +Z needs no turn and -Z needs half a turn.
         ///
-        /// This reproduces what the pre-psurface content declared by hand — its
-        /// <c>slotGroups</c> paired <c>zCenter: 0.281</c> with <c>rotateY: 0</c> and
-        /// <c>zCenter: -0.28</c> with <c>rotateY: 180</c> — without the JSON.
+        /// This reproduces what the pre-psurface content declared by hand — its <c>slotGroups</c> paired <c>zCenter:
+        /// 0.281</c> with <c>rotateY: 0</c> and <c>zCenter: -0.28</c> with <c>rotateY: 180</c> — without the JSON.
         ///
         /// A surface centred on the block gets 0, having no side to face.
         /// </summary>
@@ -63,8 +79,8 @@ namespace UniversalDisplayLib
             => elementName != null && elementName.StartsWith("psurface", StringComparison.Ordinal);
 
         /// <summary>
-        /// Parses one element. Returns null when the name is malformed rather than
-        /// throwing, so one bad element cannot break block loading.
+        /// Parses one element. Returns null when the name is malformed rather than throwing, so one bad element cannot
+        /// break block loading.
         /// </summary>
         public static DisplaySurface TryParse(ShapeElement element, ILogger logger)
         {
@@ -107,9 +123,9 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// Builds the flat 1-voxel-high pads a player can click to place an item.
-        /// Box ids are <c>"&lt;surface&gt;-&lt;xOffset&gt;-&lt;zOffset&gt;"</c>, matching the slot id
-        /// of whatever gets placed there.
+        /// Builds the flat 1-voxel-high pads a player can click to place an item. Box ids are
+        /// <c>"&lt;surface&gt;-&lt;xOffset&gt;-&lt;zOffset&gt;"</c>, matching the slot id of whatever gets placed
+        /// there.
         /// </summary>
         public IEnumerable<CuboidfWithId> BuildGridBoxes(int maxXDivisions, int maxZDivisions,
                                                         int stepsPerVoxel = 1)
@@ -150,12 +166,11 @@ namespace UniversalDisplayLib
     }
 
     /// <summary>
-    /// Position of one stored item on a surface.
-    /// Encodes to <c>"&lt;surface&gt;-&lt;x&gt;-&lt;z&gt;"</c>, or <c>"…-&lt;y&gt;"</c> once stacked.
-    /// Selection boxes belonging to an already-placed item are prefixed <c>"p-"</c>.
+    /// Position of one stored item on a surface. Encodes to <c>"&lt;surface&gt;-&lt;x&gt;-&lt;z&gt;"</c>, or
+    /// <c>"…-&lt;y&gt;"</c> once stacked. Selection boxes belonging to an already-placed item are prefixed <c>"p-"</c>.
     ///
-    /// All formatting is invariant-culture on purpose: vanilla uses the ambient
-    /// culture here, which round-trips badly on comma-decimal locales.
+    /// All formatting is invariant-culture on purpose: vanilla uses the ambient culture here, which round-trips badly
+    /// on comma-decimal locales.
     /// </summary>
     public class DisplaySlotId
     {
@@ -208,8 +223,8 @@ namespace UniversalDisplayLib
         };
 
         /// <summary>
-        /// The same column at another stack level. Used to walk DOWN a pile, which
-        /// <see cref="UpCopy"/> cannot do — see <c>BEUniversalDisplay.StackBaseY</c>.
+        /// The same column at another stack level. Used to walk DOWN a pile, which <see cref="UpCopy"/> cannot do — see
+        /// <c>BEUniversalDisplay.StackBaseY</c>.
         /// </summary>
         public DisplaySlotId WithY(float y) => new DisplaySlotId
         {

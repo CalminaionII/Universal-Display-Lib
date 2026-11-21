@@ -10,8 +10,8 @@ using Vintagestory.GameContent;
 
 namespace UniversalDisplayLib;
 
-// Optional soft integration: Lumos replaces the vanilla block-light flood entirely.
-// Keep its ray tracer, batching, neighbouring geometry and sunlight intact.
+// Optional soft integration: Lumos replaces the vanilla block-light flood entirely. Keep its ray tracer, batching,
+// neighbouring geometry and sunlight intact.
 public sealed class LumosDisplayCompatibility : ModSystem
 {
     const string PatchId = "universaldisplaylib.lumos-display-light";
@@ -49,8 +49,8 @@ public sealed class LumosDisplayCompatibility : ModSystem
         if (original <= 0 || bounceCount != 0 || sample == null || accessor == null
             || sample.X != (int)MathF.Floor(originX) || sample.Y != (int)MathF.Floor(originY)
             || sample.Z != (int)MathF.Floor(originZ)) return original;
-        // Only chiselled embedded storage. Ordinary shelves/windows/ground use Lumos unchanged.
-        // Only published light; this executes on Lumos's worker. Do not resolve items.
+        // Only chiselled embedded storage. Ordinary shelves/windows/ground use Lumos unchanged. Only published light;
+        // this executes on Lumos's worker. Do not resolve items.
         try
         {
             var display = BEUniversalDisplay.At(accessor, sample);

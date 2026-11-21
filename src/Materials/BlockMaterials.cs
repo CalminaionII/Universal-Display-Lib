@@ -14,14 +14,13 @@ using Vintagestory.API.Util;
 namespace UniversalDisplayLib.Materials
 {
     /// <summary>
-    /// The materials behaviour on a BLOCK (name: KitSettings.BehaviorName). The block says which of its shape's texture codes
-    /// take which KIND of material and which texture role:
-    /// <code>{ "name": "MyModMaterials", "properties": {
+    /// The materials behaviour on a BLOCK (name: KitSettings.BehaviorName). The block says which of its shape's texture
+    /// codes take which KIND of material and which texture role: <code>{ "name": "MyModMaterials", "properties": {
     ///     "slots": { "wood": { "frame": "planks" }, "glass": { "glass": "pane" } },
     ///     "fixed": { "putty": "game:block/coal/bituminous" } } }</code>
     /// The materials themselves come from the materials files (MaterialsSystem); which ones a block or stack has is its
-    /// <c>types</c> tree. It is drawn in them in the hand, in slots, in the handbook and - with the block entity behaviour of
-    /// the same name - placed in the world, and it drops / middle-clicks as itself in those materials.
+    /// <c>types</c> tree. It is drawn in them in the hand, in slots, in the handbook and - with the block entity
+    /// behaviour of the same name - placed in the world, and it drops / middle-clicks as itself in those materials.
     /// </summary>
     public sealed class BlockBehaviorMaterials : BlockBehavior
     {
@@ -46,24 +45,28 @@ namespace UniversalDisplayLib.Materials
         public ShowRule HandbookShow { get; private set; } = new();
 
         /// <summary>
-        /// <c>showMaterials</c>: per kind, the only materials the creative tab and handbook show (<c>{ "wood": ["oak", "birch"] }</c>).
-        /// Null: all. Crafting still takes every material.
+        /// <c>showMaterials</c>: per kind, the only materials the creative tab and handbook show (<c>{ "wood": ["oak",
+        /// "birch"] }</c>). Null: all. Crafting still takes every material.
         /// </summary>
         public Dictionary<string, string[]> ShowMaterials { get; private set; }
 
-        /// <summary>True: the handbook shows ONE page for the block, flipping through its creative stacks (MaterialsHandbookGroups).</summary>
+        /// <summary>
+        /// True: the handbook shows ONE page for the block, flipping through its creative stacks
+        /// (MaterialsHandbookGroups).
+        /// </summary>
         public bool CompactHandbook { get; private set; }
 
         /// <summary>
-        /// <c>"handbookMods": true</c>: the block's handbook page says which mods' materials it can be made with ("Can be made
-        /// with: Vanilla, Vanilla Varnished") - the installed ones, worked out by itself. So modded materials can stay out of
-        /// creative and the handbook, and players still learn they work.
+        /// <c>"handbookMods": true</c>: the block's handbook page says which mods' materials it can be made with ("Can
+        /// be made with: Vanilla, Vanilla Varnished") - the installed ones, worked out by itself. So modded materials
+        /// can stay out of creative and the handbook, and players still learn they work.
         /// </summary>
         public bool HandbookMods { get; private set; }
 
         /// <summary>
-        /// True (the default): the placed block is drawn in its materials by the block entity behaviour. False: your own block
-        /// entity draws it (use MaterialTextureSource) - the behaviour then only keeps, saves and shows the materials.
+        /// True (the default): the placed block is drawn in its materials by the block entity behaviour. False: your
+        /// own block entity draws it (use MaterialTextureSource) - the behaviour then only keeps, saves and shows the
+        /// materials.
         /// </summary>
         public bool DrawPlaced { get; private set; }
 
@@ -113,8 +116,8 @@ namespace UniversalDisplayLib.Materials
             types == null ? "" : string.Join(";", types.OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + kv.Value));
 
         /// <summary>
-        /// What fills one shape texture code for these materials: the texture and any overlays (from ANY
-        /// of the block's materials - e.g. very aged wood dusting the glass). Null texture = not ours to fill.
+        /// What fills one shape texture code for these materials: the texture and any overlays (from ANY of the block's
+        /// materials - e.g. very aged wood dusting the glass). Null texture = not ours to fill.
         /// </summary>
         public (string texture, IReadOnlyCollection<string> overlays) Resolve(IReadOnlyDictionary<string, string> types, string textureCode)
         {
@@ -144,9 +147,10 @@ namespace UniversalDisplayLib.Materials
         public IEnumerable<string> TextureCodes => Slots.Values.SelectMany(s => s.Keys).Concat(Fixed.Keys).Distinct();
 
         /// <summary>
-        /// For a host that draws the placed block itself (KitSettings.HandlesPlacedBlocks false), before it builds: off the main
-        /// thread, whether every texture these materials need is in the atlas. Any that is not is queued, and
-        /// <paramref name="redrawAt"/> is redrawn once it is there. On the main thread they are simply put in (always true).
+        /// For a host that draws the placed block itself (KitSettings.HandlesPlacedBlocks false), before it builds: off
+        /// the main thread, whether every texture these materials need is in the atlas. Any that is not is queued, and
+        /// <paramref name="redrawAt"/> is redrawn once it is there. On the main thread they are simply put in (always
+        /// true).
         /// </summary>
         public bool TexturesReady(ICoreClientAPI capi, IReadOnlyDictionary<string, string> types, BlockPos redrawAt)
         {
@@ -161,8 +165,9 @@ namespace UniversalDisplayLib.Materials
         }
 
         /// <summary>
-        /// "Oak & Leaded glass" - each described kind's name through its kind line, lang key
-        /// <c>&lt;your modid&gt;:materialkind-&lt;kind&gt;</c> (e.g. "{0} glass"), joined by <c>&lt;your modid&gt;:material-join</c> (else " &amp; ").
+        /// "Oak & Leaded glass" - each described kind's name through its kind line, lang key <c>&lt;your
+        /// modid&gt;:materialkind-&lt;kind&gt;</c> (e.g. "{0} glass"), joined by <c>&lt;your
+        /// modid&gt;:material-join</c> (else " &amp; ").
         /// </summary>
         public string DescribeLine(IReadOnlyDictionary<string, string> types)
         {
@@ -240,8 +245,9 @@ namespace UniversalDisplayLib.Materials
         private static readonly ConcurrentDictionary<(int, string), MeshData> placedMeshes = new();
 
         /// <summary>
-        /// The placed block in these materials (tesselation thread). Kept per block + materials; a mesh made while a texture
-        /// was still on its way into the atlas is drawn but not kept - the block is redrawn once the texture is in.
+        /// The placed block in these materials (tesselation thread). Kept per block + materials; a mesh made while a
+        /// texture was still on its way into the atlas is drawn but not kept - the block is redrawn once the texture is
+        /// in.
         /// </summary>
         internal MeshData PlacedMesh(ICoreClientAPI capi, ITesselatorAPI tesselator, IReadOnlyDictionary<string, string> types, BlockPos pos)
         {
@@ -282,15 +288,15 @@ namespace UniversalDisplayLib.Materials
         }
 
         /// <summary>
-        /// The materials key of a stack's <c>types</c> tree, worked out once per tree: this runs every frame for every stack
-        /// drawn in a hand, slot or creative tab, and building the key each time made garbage every frame. A changed stack
-        /// gets a new tree (WriteTypes replaces it), so a new key.
+        /// The materials key of a stack's <c>types</c> tree, worked out once per tree: this runs every frame for every
+        /// stack drawn in a hand, slot or creative tab, and building the key each time made garbage every frame. A
+        /// changed stack gets a new tree (WriteTypes replaces it), so a new key.
         /// </summary>
         private static readonly ConditionalWeakTable<ITreeAttribute, string> typeKeys = new();
 
         /// <summary>
-        /// The block in its materials wherever it is drawn as an item - so a recipe output or a handbook stack shows the
-        /// materials it really has. A stack with no materials keeps the game's own model.
+        /// The block in its materials wherever it is drawn as an item - so a recipe output or a handbook stack shows
+        /// the materials it really has. A stack with no materials keeps the game's own model.
         /// </summary>
         public override void OnBeforeRender(ICoreClientAPI capi, ItemStack itemstack, EnumItemRenderTarget target, ref ItemRenderInfo renderinfo)
         {
@@ -312,8 +318,8 @@ namespace UniversalDisplayLib.Materials
         }
 
         /// <summary>
-        /// Shape elements the item model leaves out besides the shape's own ignoreElements - set by a host mod whose shapes
-        /// carry marker elements of their own (Universal Display's display-surface markers).
+        /// Shape elements the item model leaves out besides the shape's own ignoreElements - set by a host mod whose
+        /// shapes carry marker elements of their own (Universal Display's display-surface markers).
         /// </summary>
         public static System.Func<Block, string[]> ExtraIgnoreElements;
 
@@ -335,9 +341,10 @@ namespace UniversalDisplayLib.Materials
     }
 
     /// <summary>
-    /// The materials behaviour on the BLOCK ENTITY (same name): which materials this placed block has - read from the placed
-    /// stack, saved and loaded under <c>types</c> - drawn in them (unless the block says <c>"drawPlaced": false</c>) and named
-    /// in the block info when looked at. The block needs a block entity: <c>"entityClass": "Generic"</c> if it has none.
+    /// The materials behaviour on the BLOCK ENTITY (same name): which materials this placed block has - read from the
+    /// placed stack, saved and loaded under <c>types</c> - drawn in them (unless the block says <c>"drawPlaced":
+    /// false</c>) and named in the block info when looked at. The block needs a block entity: <c>"entityClass":
+    /// "Generic"</c> if it has none.
     /// </summary>
     public sealed class BEBehaviorMaterials : BlockEntityBehavior
     {
@@ -370,9 +377,9 @@ namespace UniversalDisplayLib.Materials
             base.FromTreeAttributes(tree, worldAccessForResolve);
             var before = Key;
             Types = BlockBehaviorMaterials.TypesOf(tree);
-            // a placed block the kit draws, whose materials changed while it was already in the world (just placed): draw it
-            // again. Not while a chunk loads (Api not set yet - the chunk is drawn after this anyway), and not for a host that
-            // draws its own blocks - each would be drawn twice.
+            // a placed block the kit draws, whose materials changed while it was already in the world (just placed):
+            // draw it again. Not while a chunk loads (Api not set yet - the chunk is drawn after this anyway), and not
+            // for a host that draws its own blocks - each would be drawn twice.
             if (Key != before && Api is ICoreClientAPI && Blockentity.Pos != null
                 && Blockentity.Block?.GetBehavior<BlockBehaviorMaterials>()?.DrawPlaced == true)
                 Api.World.BlockAccessor.MarkBlockDirty(Blockentity.Pos);

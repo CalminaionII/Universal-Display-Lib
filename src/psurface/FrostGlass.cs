@@ -40,13 +40,19 @@ namespace UniversalDisplayLib
         const float FrostStartsBelow = -1f;
         const float FullFrostAt = -25f;
         /// <summary>
-        /// How fast the layer creeps (frost steps a second): colder grows faster; above freezing it thaws, faster the warmer
-        /// (GlassLayerRenderer); a little below freezing, frost the weather no longer wants only slowly goes.
+        /// How fast the layer creeps (frost steps a second): colder grows faster; above freezing it thaws, faster the
+        /// warmer (GlassLayerRenderer); a little below freezing, frost the weather no longer wants only slowly goes.
         /// </summary>
         internal float FrostGrowRate = FrostCreepPerSecond, FrostMeltRate = FrostCreepPerSecond;
-        /// <summary>How thick the frost should be (0 a thin film to 1 solid ice), by the cold; the glass layer eases to it (FrostThick).</summary>
+        /// <summary>
+        /// How thick the frost should be (0 a thin film to 1 solid ice), by the cold; the glass layer eases to it
+        /// (FrostThick).
+        /// </summary>
         internal float FrostThickTarget;
-        /// <summary>How thick it is drawn now, easing to FrostThickTarget (GlassLayerRenderer); below 0 until first set - then it starts there.</summary>
+        /// <summary>
+        /// How thick it is drawn now, easing to FrostThickTarget (GlassLayerRenderer); below 0 until first set - then
+        /// it starts there.
+        /// </summary>
         internal float FrostThick = -1f;
         /// <summary>A shut External Shutter in front: the frost behind it this much as thick.</summary>
         const float BehindShutterThick = 0.6f;
@@ -56,13 +62,17 @@ namespace UniversalDisplayLib
         const int FrostVariants = 3;
         const int FrostCheckMs = 10_000;
 
-        /// <summary>The frost step the weather wants now, 0 clear to PaneArt.FrostSteps (before a shut shutter takes some off).</summary>
+        /// <summary>
+        /// The frost step the weather wants now, 0 clear to PaneArt.FrostSteps (before a shut shutter takes some off).
+        /// </summary>
         int _frostLevel;
         long _frostCheckAt;
         HashSet<string> _glassCodes;
         int _glassCodesFor = -1;
 
-        /// <summary>This window's frost pattern, 0-2, from its position (the same on every player's game) - worked out once.</summary>
+        /// <summary>
+        /// This window's frost pattern, 0-2, from its position (the same on every player's game) - worked out once.
+        /// </summary>
         int FrostVariant => _frostVariant >= 0 ? _frostVariant : (_frostVariant = (int)(PosSeed(11) % FrostVariants));
         int _frostVariant = -1;
 
@@ -85,10 +95,14 @@ namespace UniversalDisplayLib
         /// </summary>
         bool SnowOnly { get { ResolveOverlayCodes(); return _snowOnly; } }
 
-        /// <summary>The codes the frost / snow go on: the glass, or for a shutter the wood (SnowOnly); empty: none.</summary>
+        /// <summary>
+        /// The codes the frost / snow go on: the glass, or for a shutter the wood (SnowOnly); empty: none.
+        /// </summary>
         HashSet<string> OverlayCodes { get { ResolveOverlayCodes(); return _overlayCodes; } }
 
-        /// <summary>The codes of the block's wood that its shape draws (not the glass): what goes damp in the rain (GlassLayer).</summary>
+        /// <summary>
+        /// The codes of the block's wood that its shape draws (not the glass): what goes damp in the rain (GlassLayer).
+        /// </summary>
         HashSet<string> WoodCodes { get { ResolveOverlayCodes(); return _woodCodes; } }
 
         HashSet<string> _overlayCodes, _woodCodes;
@@ -196,7 +210,8 @@ namespace UniversalDisplayLib
             }
             _frostLevel = want;
             int target = want;
-            // only the step it should reach - the glass layer creeps to it, frame by frame, without rebuilding the window
+            // only the step it should reach - the glass layer creeps to it, frame by frame, without rebuilding the
+            // window
             FrostTarget = target;
             // FIRST LOOK AFTER LOADING with nothing remembered (a game restart): straight to what the weather says - no
             // creeping in from clear glass every time the world is joined
@@ -230,7 +245,10 @@ namespace UniversalDisplayLib
         static readonly Dictionary<BlockPos, GlassMemory> glassMemory = new();
         bool _glassSettled;
 
-        /// <summary>Joining a world: nothing remembered from the last one - glass, and the shapes read (another world may have other mods).</summary>
+        /// <summary>
+        /// Joining a world: nothing remembered from the last one - glass, and the shapes read (another world may have
+        /// other mods).
+        /// </summary>
         internal static void ForgetAllGlass()
         {
             glassMemory.Clear();
@@ -250,10 +268,11 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
-        /// WEATHER KEPT THROUGH A BLOCK SWAP. Opening or shutting can give the window a NEW block entity on this game (the
-        /// open and shut blocks are different blocks); a new one starts dry and jumps to what the weather says now - after
-        /// the rain had stopped, the rain on the glass and the damp wood went at once instead of drying off. The removed
-        /// one leaves what it showed here, and a new one at the same place within WeatherHandOffMs takes it over.
+        /// WEATHER KEPT THROUGH A BLOCK SWAP. Opening or shutting can give the window a NEW block entity on this game
+        /// (the open and shut blocks are different blocks); a new one starts dry and jumps to what the weather says now
+        /// - after the rain had stopped, the rain on the glass and the damp wood went at once instead of drying off.
+        /// The removed one leaves what it showed here, and a new one at the same place within WeatherHandOffMs takes it
+        /// over.
         /// </summary>
         sealed class WeatherHandOff
         {
@@ -293,7 +312,9 @@ namespace UniversalDisplayLib
             if (capi != null && Pos != null) glassMemory.Remove(Pos);
         }
 
-        /// <summary>Client start: this window's glass as it was when it went out of view, if it did this session.</summary>
+        /// <summary>
+        /// Client start: this window's glass as it was when it went out of view, if it did this session.
+        /// </summary>
         void RestoreGlass()
         {
             if (capi == null || IsEmbedded || Block == null || !glassMemory.TryGetValue(Pos, out GlassMemory m) || m.BlockId != Block.Id) return;
@@ -305,7 +326,10 @@ namespace UniversalDisplayLib
             _glassSettled = true;
         }
 
-        /// <summary>The game's own snow lying in the open column at <paramref name="at"/> (the ground outside), as snow steps (3 layers or more = full).</summary>
+        /// <summary>
+        /// The game's own snow lying in the open column at <paramref name="at"/> (the ground outside), as snow steps (3
+        /// layers or more = full).
+        /// </summary>
         int SnowOnGroundNear(BlockPos at)
         {
             if (at == null) return 0;
@@ -361,7 +385,9 @@ namespace UniversalDisplayLib
             return Math.Abs(x) > Math.Abs(z) ? (x > 0 ? BlockFacing.EAST : BlockFacing.WEST) : (z > 0 ? BlockFacing.SOUTH : BlockFacing.NORTH);
         }
 
-        /// <summary>The block's shape for the moving panes (GlassLayer), read once per shape and handed out as a copy.</summary>
+        /// <summary>
+        /// The block's shape for the moving panes (GlassLayer), read once per shape and handed out as a copy.
+        /// </summary>
         Shape PaneShapeCopy()
         {
             AssetLocation loc = Block.Shape?.Base?.Clone().WithPathPrefixOnce("shapes/").WithPathAppendixOnce(".json");
@@ -379,9 +405,9 @@ namespace UniversalDisplayLib
         static readonly Dictionary<string, Shape> paneShapes = new();
 
         /// <summary>
-        /// Another display block right in front of or behind this window (along the wall's depth, not beside it along the
-        /// wall) that opens and has open sky beside it - an External Shutter. Seen through a filler too (a tall shutter's
-        /// upper blocks), but never this window's own.
+        /// Another display block right in front of or behind this window (along the wall's depth, not beside it along
+        /// the wall) that opens and has open sky beside it - an External Shutter. Seen through a filler too (a tall
+        /// shutter's upper blocks), but never this window's own.
         /// </summary>
         BEUniversalDisplay ShutterInFront()
         {
@@ -405,8 +431,9 @@ namespace UniversalDisplayLib
         float _depthAngle = float.NaN;
 
         /// <summary>
-        /// Which way the wall's depth runs here (true: along X), from the first pane's shut box turned with the block - or,
-        /// for a window with no panes (the plain Vanilla Style Pane display), from the way its glass faces; null if unknown.
+        /// Which way the wall's depth runs here (true: along X), from the first pane's shut box turned with the block -
+        /// or, for a window with no panes (the plain Vanilla Style Pane display), from the way its glass faces; null if
+        /// unknown.
         /// </summary>
         bool? DepthIsX()
         {

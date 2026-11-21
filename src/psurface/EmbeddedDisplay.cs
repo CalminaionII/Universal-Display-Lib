@@ -30,9 +30,20 @@ public partial class BEUniversalDisplay
     public static BEUniversalDisplay Embedded(BlockEntity host, Block displayBlock, ITreeAttribute saved = null)
     {
         var display = new BEUniversalDisplay { EmbeddedHost = host, Block = displayBlock, Pos = host.Pos.Copy() };
-        if (saved != null) display.FromTreeAttributes(saved, host.Api.World);
+        if (saved != null) display.LoadEmbedded(saved, host.Api.World);
         display.Initialize(host.Api);
         return display;
+    }
+
+    /// <summary>
+    /// Loads an embedded display's saved tree and keeps it at its HOST's position. The tree carries the position it was
+    /// saved at (BlockEntity.FromTreeAttributes reads posx/y/z), which after a WorldEdit / schematic paste somewhere
+    /// else is the ORIGINAL spot - the display was then drawn in the new block but every click and lookup missed it.
+    /// </summary>
+    public void LoadEmbedded(ITreeAttribute saved, IWorldAccessor world)
+    {
+        FromTreeAttributes(saved, world);
+        if (EmbeddedHost?.Pos != null) Pos = EmbeddedHost.Pos.Copy();
     }
 
     public static BEUniversalDisplay EmbeddedPhantom(ICoreClientAPI api, BlockEntity host, Block displayBlock)
@@ -42,8 +53,8 @@ public partial class BEUniversalDisplay
         return display;
     }
 
-    // Surface 0 and embeddedFloor remain the exact legacy single-floor storage.
-    // New surfaces 1..16 represent voxel floors 0..15; no old slot is renamed.
+    // Surface 0 and embeddedFloor remain the exact legacy single-floor storage. New surfaces 1..16 represent voxel
+    // floors 0..15; no old slot is renamed.
     public int EmbeddedSurfaceForFloor(float floorVoxels)
     {
         if (!float.IsFinite(floorVoxels)) return -1;
@@ -66,24 +77,25 @@ public partial class BEUniversalDisplay
         var slots = SlotsSnapshot();
         var box = EmbeddedBounds(loc, surface, attr, rotation + SurfaceFacingDeg(surface), slots,
             nudgeOverride ?? PlacementHeight.For(Api, player ?? (Api as ICoreClientAPI)?.World.Player));
-        foreach (var check in PlacementRoomChecks) if (!check(this, box)) return false;
+        float floor = (surface.VoxelPosition.Y + SupportUnder(loc, surface, attr, slots)) / 16
+            + (IsEmbedded && loc.SurfaceIndex == 0 ? EmbeddedFloorVoxels / 16 : 0);
+        // a tilted item may go into the floor, as on a shelf (ItemTilt.AboveFloor); walls and other items still count
+        var floorBox = ItemTilt.AboveFloor(box, attr, floor);
+        foreach (var check in PlacementRoomChecks) if (!check(this, floorBox)) return false;
         if (player != null)
             for (int dy = Math.Max(1, (int)Math.Floor(box.Y1)); dy < Math.Ceiling(box.Y2 - .0001f); dy++)
                 if (!Api.World.Claims.TryAccess(player, Pos.UpCopy(dy), EnumBlockAccessFlags.Use)) return false;
         if (!IsEmbedded) return true;
-        float floor = (surface.VoxelPosition.Y + SupportUnder(loc, surface, attr, slots)) / 16
-            + (IsEmbedded && loc.SurfaceIndex == 0 ? EmbeddedFloorVoxels / 16 : 0);
-        if (box.X1 < -FitSlack || box.Y1 < floor - FitSlack || box.Z1 < -FitSlack || box.X2 > 1 + FitSlack || box.Z2 > 1 + FitSlack
-            || EmbeddedRoomCheck?.Invoke(box) != true) return false;
+        if (box.X1 < -FitSlack || floorBox.Y1 < floor - FitSlack || box.Z1 < -FitSlack || box.X2 > 1 + FitSlack || box.Z2 > 1 + FitSlack
+            || EmbeddedRoomCheck?.Invoke(floorBox) != true) return false;
         if (!ServerRules.ItemOverlapAllowed)
             foreach (var kv in slots)
             {
                 if (kv.Value is not { Empty: false } || kv.Key == excludeSlot) continue;
                 var otherLoc = DisplaySlotId.Decode(kv.Key);
                 if (otherLoc == null) continue;
-                // A stack is also an intentional composition: a lowered candle
-                // may sit inside the hollow bowl below, as it does on shelves.
-                // Item bounding boxes do not describe those hollow interiors.
+                // A stack is also an intentional composition: a lowered candle may sit inside the hollow bowl below, as
+                // it does on shelves. Item bounding boxes do not describe those hollow interiors.
                 if (FreeData(loc.Encoded) != null)
                 {
                     if (FreeDescendsFrom(loc.Encoded, kv.Key)) continue;
@@ -107,8 +119,8 @@ public partial class BEUniversalDisplay
         var size = BlockBehaviorDisplaySurfaces.RotatedFootprint(attr.Size, rotation + SurfaceFacingDeg(surface));
         if (loc.X < size.Width / 2 || loc.Z < size.Length / 2
             || loc.X + size.Width / 2 > surface.Size.Width || loc.Z + size.Length / 2 > surface.Size.Length) return false;
-        // Preview reads resolved snapshots. Calling ContentCuboids here would
-        // resolve the entire inventory every frame just to inspect one stack level.
+        // Preview reads resolved snapshots. Calling ContentCuboids here would resolve the entire inventory every frame
+        // just to inspect one stack level.
         if (!ServerRules.ItemOverlapAllowed)
             foreach (var kv in SlotsSnapshot())
             {
@@ -155,8 +167,9 @@ public partial class BEUniversalDisplay
         if (rotation.HasValue) angle += rotation.Value - ChosenRotationDeg(slotId);
         var box = EmbeddedBounds(loc, surface, attr, angle, slots, height ?? ChosenHeightVoxels(slotId));
         float floor = (surface.VoxelPosition.Y + (loc.SurfaceIndex == 0 ? EmbeddedFloorVoxels : 0)) / 16;
-        if (box.X1 < 0 || box.Z1 < 0 || box.X2 > 1 || box.Z2 > 1 || box.Y1 < floor
-            || EmbeddedRoomCheck?.Invoke(box) != true) return false;
+        var floorBox = ItemTilt.AboveFloor(box, attr, floor);
+        if (box.X1 < 0 || box.Z1 < 0 || box.X2 > 1 || box.Z2 > 1 || floorBox.Y1 < floor
+            || EmbeddedRoomCheck?.Invoke(floorBox) != true) return false;
         if (player != null)
             for (int dy = 0; dy < Math.Ceiling(box.Y2 - .0001f); dy++)
                 if (!Api.World.Claims.TryAccess(player, Pos.UpCopy(dy), EnumBlockAccessFlags.Use)) return false;
@@ -176,8 +189,8 @@ public partial class BEUniversalDisplay
     }
     public static readonly List<System.Func<BEUniversalDisplay, Cuboidf, bool>> PlacementRoomChecks = new();
 
-    // Index only the cells actually reached. Aiming never scans a tall vertical
-    // column or every loaded display. The world accessor separates client/server.
+    // Index only the cells actually reached. Aiming never scans a tall vertical column or every loaded display. The
+    // world accessor separates client/server.
     sealed class ReachedStorageCell
     {
         readonly HashSet<BEUniversalDisplay> owners = new();
@@ -215,8 +228,8 @@ public partial class BEUniversalDisplay
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IBlockAccessor,
         System.Collections.Concurrent.ConcurrentDictionary<BlockPos, ReachedStorageCell>> embeddedReach = new();
 
-    // Published arrays are read-only, like cached selection boxes. Sorting and
-    // allocation happen when ownership changes, rather than on every aim query.
+    // Published arrays are read-only, like cached selection boxes. Sorting and allocation happen when ownership
+    // changes, rather than on every aim query.
     public static BEUniversalDisplay[] StorageGuestsAt(IBlockAccessor accessor, BlockPos cell)
     {
         if (embeddedReach.TryGetValue(accessor, out var index) && index.TryGetValue(cell, out var owners))
@@ -249,10 +262,9 @@ public partial class BEUniversalDisplay
         return new Cuboidf(x, y, z, x + size.Width / 16, y + size.Height / 16, z + size.Length / 16);
     }
 
-    // Fractional measured heights accumulate along the stack. Computing the next
-    // item's bottom and the previous item's top can differ by a float rounding
-    // step (e.g. two 1.6-voxel bowls), which is contact rather than penetration.
-    // Use the same small tolerance as the native-voxel fit check, in block units.
+    // Fractional measured heights accumulate along the stack. Computing the next item's bottom and the previous item's
+    // top can differ by a float rounding step (e.g. two 1.6-voxel bowls), which is contact rather than penetration. Use
+    // the same small tolerance as the native-voxel fit check, in block units.
     internal static bool SameEmbeddedColumn(DisplaySlotId a, DisplaySlotId b)
         => a.SurfaceIndex == b.SurfaceIndex && a.X == b.X && a.Z == b.Z;
 
@@ -328,13 +340,14 @@ public partial class BEUniversalDisplay
         capi.Event.EnqueueMainThreadTask(() => { embeddedQueued = false; RefreshEmbeddedMeshes(); }, "udl-embedded-mesh");
     }
 
-    // Host tesselation only consumes this immutable main-thread snapshot. It never
-    // resolves collectibles, enumerates the inventory, or creates embedded displays.
+    // Host tesselation only consumes this immutable main-thread snapshot. It never resolves collectibles, enumerates
+    // the inventory, or creates embedded displays.
     void RefreshEmbeddedMeshes()
     {
         if (!IsEmbedded || capi == null || _removed) return;
-        // the levitating display (LevitatingDisplay.cs): start or stop the moving copies first, so the mesh below leaves
-        // out the ones drawn moving. Here because this is the embedded display's client tick and runs after every sync.
+        // the levitating display (LevitatingDisplay.cs): start or stop the moving copies first, so the mesh below
+        // leaves out the ones drawn moving. Here because this is the embedded display's client tick and runs after
+        // every sync.
         UpdateHovers();
         if (!embeddedDirty && meshesGenerated) return;
         try
