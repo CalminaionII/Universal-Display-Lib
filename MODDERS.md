@@ -419,17 +419,18 @@ There are four parts. Each is explained step by step below.
 
 ### Do I need my own materials list?
 
-**No, not always.** Every installed mod's materials lists go into one shared pool. When your block needs a material, the lib looks:
+**Yes - ship your own.** The lib itself has **no** materials lists. It only reads the ones mods provide.
+
+Every installed mod's lists go into one shared pool. When your block needs a material, the lib looks:
 
 1. in **your own mod's** list first, then
 2. in **the shared pool** (Window Display's lists first, then other mods').
 
-So if your mod depends on a mod that already has a `wood.json` (such as Window Display), your blocks can use it without a list of their own.
+So without a list of your own, your blocks only get materials if another installed mod (such as Window Display) happens to have a list of that kind. If your mod **depends** on that mod, you can rely on its list. Otherwise, a player who doesn't have it gets blocks with no materials.
 
-**Ship your own list if:**
-- your mod should work without any other display mod installed,
-- you want your own order in the creative tab, or
-- you need different textures or names for a material (your version is used for your blocks only; other mods keep theirs, and the log notes the difference).
+Your own list also lets you:
+- choose your own order in the creative tab, and
+- use different textures or names for a material (your version is used for your blocks only; other mods keep theirs, and the log notes the difference).
 
 ### Step 1 - The materials list
 
@@ -885,5 +886,6 @@ Before you release:
 | `wrenchSwapTo` / `dropsAs` does nothing | The domain is missing - write `yourmod:...`. |
 | A setting does nothing | Check the version it needs (marked in this guide) against the lib version players have, and the number in your `modinfo.json`. |
 | Material block shows the default texture | The texture code in `slots` doesn't match the one in your shape, or the material has no texture for that role. |
+| Material block has no materials at all | Your mod has no materials list for that kind, and no other installed mod has one. Add `config/universaldisplay/materials/<kind>.json` to your mod. |
 | Crafting makes a separate recipe per plank | Remove `"name"` from the wildcard ingredient. |
 | Players get errors about a missing mod | A patch targets another mod without `dependsOn`. |
