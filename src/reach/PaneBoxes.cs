@@ -408,31 +408,18 @@ namespace UniversalDisplayLib.Reach
         /// psurface last). Gives where it is at rest, in voxels in the block's own frame; which pane's open animation
         /// moves it (-1: none - a nested surface that stays put); and how it moves from rest to fully open (the open
         /// animation's last keyframe), as a column-major matrix in blocks (Matrixf's layout; null when it does not
-        /// move). False when it is turned at rest - a tilted surface is not supported.
+        /// move). A surface turned at rest (it or a part it sits in has a rotation in the shape) gets
+        /// <paramref name="restPose"/>: its place is then given as if every turn were taken out, and the rest pose
+        /// carries it from there to where it really sits (null when nothing is turned).
         /// </summary>
         public static bool NestedSurface(Shape model, ShapeElement[] path, string[] animOpen,
-                                         out float[] restFrom, out float[] restTo, out int pane, out float[] openPose)
+                                         out float[] restFrom, out float[] restTo, out int pane, out float[] openPose, out float[] restPose)
         {
-            restFrom = restTo = openPose = null;
+            openPose = null;
             pane = -1;
             var none = new Dictionary<string, double[]>();
             double[,] rest = ChainMatrix(path, none);
-
-            // turned at rest: the 3x3 part is not a plain scale
-            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
-                if (i != j && Math.Abs(rest[i, j]) > 1e-4) return false;
-
-            ShapeElement me = path[^1];
-            double sx = ((me.To?[0] ?? 0) - (me.From?[0] ?? 0)) / 16, sy = ((me.To?[1] ?? 0) - (me.From?[1] ?? 0)) / 16, sz = ((me.To?[2] ?? 0) - (me.From?[2] ?? 0)) / 16;
-            double[] lo = { double.MaxValue, double.MaxValue, double.MaxValue }, hi = { double.MinValue, double.MinValue, double.MinValue };
-            foreach (double dx in new[] { 0, sx }) foreach (double dy in new[] { 0, sy }) foreach (double dz in new[] { 0, sz })
-                for (int i = 0; i < 3; i++)
-                {
-                    double v = rest[i, 0] * dx + rest[i, 1] * dy + rest[i, 2] * dz + rest[i, 3];
-                    lo[i] = Math.Min(lo[i], v); hi[i] = Math.Max(hi[i], v);
-                }
-            restFrom = new[] { (float)(lo[0] * 16), (float)(lo[1] * 16), (float)(lo[2] * 16) };
-            restTo = new[] { (float)(hi[0] * 16), (float)(hi[1] * 16), (float)(hi[2] * 16) };
+            SurfacePlace(path, out restFrom, out restTo, out restPose);
 
             var names = new HashSet<string>(path.Select(e => e.Name ?? ""));
             for (int i = 0; i < (animOpen?.Length ?? 0); i++)
@@ -450,9 +437,42 @@ namespace UniversalDisplayLib.Reach
         }
 
         /// <summary>
-        /// The path's elements placed one inside the next, as Walk places them, with the animation's turn and move.
+        /// Where a psurface element (<paramref name="path"/>: the elements from the top level down, the psurface last)
+        /// sits at rest. <paramref name="from"/> / <paramref name="to"/> in voxels in the block's own frame - with every
+        /// turn in the path taken out, so the surface is level and its size is the one in its name. When something in
+        /// the path is turned, <paramref name="restPose"/> (column-major, in blocks) carries that level surface to
+        /// where it really sits - a tilted shelf, a sloped lectern, a surface on a wall. Null when nothing is turned.
         /// </summary>
-        static double[,] ChainMatrix(ShapeElement[] path, Dictionary<string, double[]> pose)
+        public static void SurfacePlace(ShapeElement[] path, out float[] from, out float[] to, out float[] restPose)
+        {
+            var none = new Dictionary<string, double[]>();
+            double[,] level = ChainMatrix(path, none, turns: false);
+            double[,] real = ChainMatrix(path, none);
+
+            ShapeElement me = path[^1];
+            double sx = ((me.To?[0] ?? 0) - (me.From?[0] ?? 0)) / 16, sy = ((me.To?[1] ?? 0) - (me.From?[1] ?? 0)) / 16, sz = ((me.To?[2] ?? 0) - (me.From?[2] ?? 0)) / 16;
+            double[] lo = { double.MaxValue, double.MaxValue, double.MaxValue }, hi = { double.MinValue, double.MinValue, double.MinValue };
+            foreach (double dx in new[] { 0, sx }) foreach (double dy in new[] { 0, sy }) foreach (double dz in new[] { 0, sz })
+                for (int i = 0; i < 3; i++)
+                {
+                    double v = level[i, 0] * dx + level[i, 1] * dy + level[i, 2] * dz + level[i, 3];
+                    lo[i] = Math.Min(lo[i], v); hi[i] = Math.Max(hi[i], v);
+                }
+            from = new[] { (float)(lo[0] * 16), (float)(lo[1] * 16), (float)(lo[2] * 16) };
+            to = new[] { (float)(hi[0] * 16), (float)(hi[1] * 16), (float)(hi[2] * 16) };
+
+            restPose = null;
+            if (!path.Any(e => e.RotationX != 0 || e.RotationY != 0 || e.RotationZ != 0)) return;
+            double[,] tilt = Mul(real, Invert(level));
+            restPose = new float[16];
+            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) restPose[c * 4 + r] = (float)tilt[r, c];
+        }
+
+        /// <summary>
+        /// The path's elements placed one inside the next, as Walk places them, with the animation's turn and move.
+        /// <paramref name="turns"/> false leaves every turn out (the shape's and the animation's).
+        /// </summary>
+        static double[,] ChainMatrix(ShapeElement[] path, Dictionary<string, double[]> pose, bool turns = true)
         {
             var m = Ident();
             foreach (ShapeElement e in path)
@@ -461,9 +481,12 @@ namespace UniversalDisplayLib.Reach
                 double[] f = (e.From ?? new double[3]).Select(v => v / 16).ToArray();
                 double[] p = pose.TryGetValue(e.Name ?? "", out var q) ? q : new double[6];
                 m = Mul(m, Trans(o[0], o[1], o[2]));
-                m = Mul(m, Rot('x', e.RotationX + p[0]));
-                m = Mul(m, Rot('y', e.RotationY + p[1]));
-                m = Mul(m, Rot('z', e.RotationZ + p[2]));
+                if (turns)
+                {
+                    m = Mul(m, Rot('x', e.RotationX + p[0]));
+                    m = Mul(m, Rot('y', e.RotationY + p[1]));
+                    m = Mul(m, Rot('z', e.RotationZ + p[2]));
+                }
                 m = Mul(m, Scale(e.ScaleX, e.ScaleY, e.ScaleZ));
                 m = Mul(m, Trans(f[0] + p[3] / 16 - o[0], f[1] + p[4] / 16 - o[1], f[2] + p[5] / 16 - o[2]));
             }

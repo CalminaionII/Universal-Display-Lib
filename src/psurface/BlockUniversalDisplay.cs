@@ -143,6 +143,22 @@ namespace UniversalDisplayLib
             // needsSupport (the ground pile): the block below stops holding it up -> it breaks and drops what it held,
             // the same test the game's own ground storage makes before it is placed. With followSupport anything solid
             // enough to have a collision box holds it (a slab, a chiselled top).
+            // "supportPerSurface" (Ground Display's ground pile: a floor, walls and a ceiling in one space): each surface
+            // is held by its own neighbour - the items of one that loses it drop, the pile goes once empty (SurfaceSupport)
+            if (Attributes?["supportPerSurface"].AsBool(false) == true)
+            {
+                if (world.BlockAccessor.GetBlockEntity(pos) is BEUniversalDisplay held)
+                {
+                    if (world.Side == EnumAppSide.Server) held.DropUnheldSurfaces(neibpos);
+                    if (world.BlockAccessor.GetBlock(pos)?.Id == Id)
+                    {
+                        held.InvalidateBoxes();
+                        held.MarkMeshesDirty();
+                    }
+                }
+                return;
+            }
+
             if (world.Side == EnumAppSide.Server && Attributes?["needsSupport"].AsBool(false) == true
                 && neibpos.X == pos.X && neibpos.Z == pos.Z && neibpos.Y == pos.Y - 1
                 && !HoldsUp(world, neibpos))

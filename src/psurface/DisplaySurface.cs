@@ -49,6 +49,21 @@ namespace UniversalDisplayLib
         public bool IsMoving => MovingPane >= 0 && OpenPose != null;
 
         /// <summary>
+        /// A surface turned in the shape (it, or a part it sits in, has a rotation): VoxelPosition / VoxelEnd are then
+        /// where it would be with every turn taken out (level, its named size), and this carries it from there to where
+        /// it really sits - column-major, in blocks, in the block's own unturned frame. Null for a level surface.
+        /// </summary>
+        public float[] RestPose;
+
+        public bool IsTilted => RestPose != null;
+
+        /// <summary>OpenPose x RestPose, kept once worked out (MovingSurfaces.StillPose) - both never change.</summary>
+        public float[] OpenRestPose;
+
+        /// <summary>Items and boxes on it go through a pose: it moves (a drawer) or it is tilted.</summary>
+        public bool IsPosed => IsMoving || IsTilted;
+
+        /// <summary>
         /// Which way items on this surface start facing, in degrees about Y, worked out from where the surface sits
         /// rather than declared anywhere.
         ///

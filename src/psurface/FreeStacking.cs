@@ -95,7 +95,23 @@ public partial class BEUniversalDisplay
         // size stay the player's.
         float grid = ServerRules.PrecisePlacementOn ? 2f : 1f;
         float x = (float)Math.Round(point.X*grid)/grid, z = (float)Math.Round(point.Z*grid)/grid;
-        if (StackSnap.IsOn(Api?.World, player)) { x = aimed.X; z = aimed.Z; }
+        bool snap = StackSnap.IsOn(Api?.World, player);
+        if (snap)
+        {
+            // SNAPPING ADDS TO THE STACK: aimed at any item of a stack, the new one goes on the centre of its top item.
+            // (Without snapping the spot aimed at is the spot - an item already there refuses it, below.)
+            var slots = SlotsSnapshot();
+            for (int up = 0; up < 64; up++)
+            {
+                var above = ItemOn(aimed, aimed.X, aimed.Z, slots);
+                if (above.Key == null || DisplaySlotId.Decode(above.Key) is not { } aboveLoc) break;
+                var aboveAttr = BlockBehaviorDisplaySurfaces.GetDisplayableAttributes(above.Value, surface.DisplayCategory);
+                if (aboveAttr?.Size == null) break;
+                aimed = aboveLoc;
+                support = aboveAttr;
+            }
+            x = aimed.X; z = aimed.Z;
+        }
         // OVERHANG ALLOWED: the item goes where it is aimed on the item below, even if it hangs over its edges - it
         // only has to stay on the display surface and clear of other items (FreePlacementFits). IDs must not contain
         // negative coordinates (legacy decoder uses '-').
@@ -105,7 +121,31 @@ public partial class BEUniversalDisplay
         float rest = SlotRestY(aimed, surface, support) + support.Size.Height;
         freeProposal = new FreeProposal(target.Encoded, new FreeStackData(aimed.Encoded, rest));
         fits = FreePlacementFits(target, held, rotation, PlacementHeight.For(Api, player), player);
+        // SAME SPOT AS AN ITEM ALREADY ON IT: refused even when items may overlap - the new one would be inside it,
+        // where it could never be clicked again and nothing under it could be taken off. (With snapping the walk above
+        // has already gone to the top, so this is the aim-where-you-place case.)
+        if (fits && ItemOn(aimed, x, z, SlotsSnapshot()).Key != null) fits = false;
         return true;
+    }
+
+    /// <summary>
+    /// The item already resting on <paramref name="support"/> at this spot (its surface's voxels), or a default pair: a
+    /// free-stacked one with that support, or in an older stack the item straight above it in its column.
+    /// <paramref name="slots"/>: a snapshot - the ghost asks this off the main thread, where the live SlotsByslotId must
+    /// not be walked.
+    /// </summary>
+    KeyValuePair<string, ItemSlot> ItemOn(DisplaySlotId support, float x, float z, KeyValuePair<string, ItemSlot>[] slots)
+    {
+        var map = freeStacks;
+        foreach (var kv in slots)
+        {
+            if (kv.Value is not { Empty: false }) continue;
+            var other = DisplaySlotId.Decode(kv.Key);
+            if (other == null || other.SurfaceIndex != support.SurfaceIndex
+                || Math.Abs(other.X - x) > .01f || Math.Abs(other.Z - z) > .01f) continue;
+            if (map.TryGetValue(kv.Key, out var row) ? row.Parent == support.Encoded : other.Y == support.Y + 1) return kv;
+        }
+        return default;
     }
 
     bool FreePlacementFits(DisplaySlotId loc, DisplayableAttributes attr, float rotation, float nudge, IPlayer player)

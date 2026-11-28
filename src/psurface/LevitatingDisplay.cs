@@ -78,9 +78,9 @@ public partial class BEUniversalDisplay
             Math.Max(0.1f, Number(attrs, "levitateBobSeconds", 2f)),
             Number(attrs, "levitateTurnSeconds", 9f),   // signed, as the menu's: negative turns the other way, 0 not at all
             Math.Max(0f, Number(attrs, "levitateEaseSeconds", 1f)),
-            Math.Clamp(Number(attrs, "levitateTiltDeg", 0f), -90f, 90f),
+            FloatTuning.WrapDegrees(Number(attrs, "levitateTiltDeg", 0f)),
             0f,
-            Math.Clamp(Number(attrs, "levitateTiltForwardDeg", 0f), -90f, 90f));
+            FloatTuning.WrapDegrees(Number(attrs, "levitateTiltForwardDeg", 0f)));
     }
 
     /// <summary>
@@ -539,9 +539,15 @@ public sealed record FloatTuning(float Rise, float Tilt, float Rot, float Spin, 
 {
     /// <summary>Kept to sane ranges here, where the server stores them - the packet comes from a client.</summary>
     public FloatTuning Clamped() => new FloatTuning(
-        Math.Clamp(Finite(Rise), 0f, 12f), Math.Clamp(Finite(Tilt), -90f, 90f), GameMath.Mod(Finite(Rot), 360f),
+        Math.Clamp(Finite(Rise), 0f, 12f), WrapDegrees(Tilt), GameMath.Mod(Finite(Rot), 360f),
         Math.Clamp(Finite(Spin), -60f, 60f), Math.Clamp(Finite(Bob), 0f, 8f), Math.Clamp(Finite(BobSeconds), 0.2f, 30f),
-        Math.Clamp(Finite(TiltForward), -90f, 90f), Math.Clamp(Finite(OffsetX), -8f, 8f), Math.Clamp(Finite(OffsetZ), -8f, 8f));
+        WrapDegrees(TiltForward), Math.Clamp(Finite(OffsetX), -8f, 8f), Math.Clamp(Finite(OffsetZ), -8f, 8f));
+
+    /// <summary>
+    /// A tilt the full way round, kept as -180..180 so a small lean back stays -5 rather than 355 (180 turns an item
+    /// hanging under a ceiling display the right way up).
+    /// </summary>
+    public static float WrapDegrees(float v) => GameMath.Mod(Finite(v) + 180f, 360f) - 180f;
 
     static float Finite(float v) => float.IsFinite(v) ? v : 0f;
 }

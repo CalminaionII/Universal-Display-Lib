@@ -118,10 +118,13 @@ namespace UniversalDisplayLib.OptionalDisplays
             if (embeddedAim != null && BEUniversalDisplay.At(ba, embeddedAim.Position) is { IsEmbedded: true } embedded)
                 return embedded.OnBlockInteractStart(world, player, embeddedAim);
 
-            if (BEBehaviorChiselShelf.TryFloor(world, blockSel, out var carved, out float floor)
+            // a carved floor, wall or ceiling of a chiselled block - walls and ceilings with the place key's own click
+            // only, as a pile's walls and ceiling
+            if ((blockSel.Face == BlockFacing.UP || anyDisplayable)
+                && BEBehaviorChiselShelf.TryFace(world, blockSel, out var carved, out BlockFacing carvedFace, out float depth)
                 && TakesOver(itemslot, anyDisplayable))
             {
-                if (world.Side == EnumAppSide.Server) carved.PlaceOnFloor(player, blockSel, floor);
+                if (world.Side == EnumAppSide.Server) carved.PlaceOnFace(player, blockSel, carvedFace, depth);
                 return true;
             }
 
@@ -148,8 +151,13 @@ namespace UniversalDisplayLib.OptionalDisplays
             if (blockSel.Face == BlockFacing.UP
                 && DisplayPlacementSystem.IsPile(ba.GetBlock(above).Code) && ba.GetBlockEntity(above) is BEUniversalDisplay onTop)
             {
-                return onTop.TryPutAt(player, new Vec3d(blockSel.HitPosition.X, 0, blockSel.HitPosition.Z));
+                return onTop.TryPutAt(player, new Vec3d(blockSel.HitPosition.X, 0, blockSel.HitPosition.Z), 0);
             }
+
+            // 2b. The side or underside of a block: the wall or ceiling of the ground pile in front (WallDisplay) - the place key's
+            // own click only.
+            if (WallDisplay.Handles(blockSel.Face))
+                return anyDisplayable && WallDisplay.Place(world, player, itemslot, blockSel, anyDisplayable);
 
             // 3. A new pile - only for the simple layouts, and only for what the lib can display.
             if (!TakesOver(itemslot, anyDisplayable)) return false;
@@ -161,21 +169,26 @@ namespace UniversalDisplayLib.OptionalDisplays
             Block onBlock = ba.GetBlock(blockSel.Position);
             if (!onBlock.CanAttachBlockAt(ba, pile, blockSel.Position, BlockFacing.UP)
                 && !TopUnderAim(ba, onBlock, blockSel)) return false;
-            if (ba.GetBlock(above).Replaceable < 6000) return false;
+            // a space holding only another display's placing spots / item outlines (a stand's stack reaching in) is
+            // free for a pile too - the pile carries them (WallDisplay.DisplayHelpersOnly)
+            BEUniversalDisplay[] sharing = ba.GetBlock(above).Replaceable < 6000 ? WallDisplay.DisplayHelpersOnly(ba, above) : null;
+            if (ba.GetBlock(above).Replaceable < 6000 && sharing == null) return false;
 
             // The client only says "handled" - the server makes the pile and places the item, and the sync brings both.
             if (world.Side != EnumAppSide.Server) return true;
 
             ba.SetBlock(pile.Id, above);
+            WallDisplay.Remeasure(sharing);
             if (ba.GetBlockEntity(above) is BEUniversalDisplay made
-                && made.TryPutAt(player, new Vec3d(blockSel.HitPosition.X, 0, blockSel.HitPosition.Z))
+                && made.TryPutAt(player, new Vec3d(blockSel.HitPosition.X, 0, blockSel.HitPosition.Z), 0)
                 && !made.Inventory.Empty)
             {
                 return true;
             }
 
-            // Nothing went down (no room, refused): no empty pile left behind.
+            // Nothing went down (no room, refused): no empty pile left behind, and the displays get their filler back.
             ba.SetBlock(0, above);
+            WallDisplay.Remeasure(sharing);
             return true;
         }
 

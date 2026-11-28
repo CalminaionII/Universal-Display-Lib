@@ -325,6 +325,14 @@ namespace UniversalDisplayLib
         public bool RoomSafeOpening { get; set; } = false;
 
         [Category("General")]
+        [Display(Name = "Covered Windows Get Rain And Snow Comment", Description = "Windows under an overhang, a roof edge or a block over the space outside them always get the wind, frost and storm grime. Turn this on and they get rain drops, snow and the rain sound too, for everyone")]
+        public string CoveredWindowsWeatherComment { get; set; } = "Windows under an overhang, a roof edge or a block over the space outside them always get the wind, frost and storm grime. Turn this on and they get rain drops, snow and the rain sound too, for everyone";
+
+        [Category("General")]
+        [Display(Name = "Covered Windows Get Rain And Snow", Description = "Windows under an overhang, a roof edge or a block over the space outside them get rain drops, snow and the rain sound too, for everyone")]
+        public bool CoveredWindowsWeather { get; set; } = false;
+
+        [Category("General")]
         [Display(Name = "Wind Creak Frequency Comment", Description = "How often windows creak in a strong breeze or a storm, for everyone. 0 = never, 5 = normal, 10 = twice as often (how loud is each player's Wind creak volume). Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it")]
         public string WindWindowFrequencyComment { get; set; } = "How often windows creak in a strong breeze or a storm, for everyone. 0 = never, 5 = normal, 10 = twice as often (how loud is each player's Wind creak volume). Sprint + right-click a window's frame (with anything but a wrench in hand) to latch it";
 
@@ -354,6 +362,10 @@ namespace UniversalDisplayLib
         [Newtonsoft.Json.JsonIgnore]
         [Browsable(false)]
         public float WindRattleSoundVolumeValue => Math.Clamp(WindRattleSoundVolume, 0, 10) * 0.2f;
+
+        /// <summary>The wind loops' volume as a factor: 5 (the default) = as it always was, 0 = silent.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        [Browsable(false)]
         public float WindLoopSoundVolumeValue => Math.Clamp(WindLoopSoundVolume, 0, 10) * 0.2f;
 
         [Newtonsoft.Json.JsonIgnore]

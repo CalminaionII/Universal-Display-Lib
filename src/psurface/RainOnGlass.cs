@@ -18,17 +18,18 @@ namespace UniversalDisplayLib
             if (UniversalDisplayLibConfig.Current?.RainOnWindows == false) return false;
             float temp = capi.World.BlockAccessor.GetClimateAt(Pos, EnumGetClimateMode.NowValues)?.Temperature ?? 10f;
             if (temp <= 0f || WindWeather.PrecipitationAt(capi, Pos) <= 0.05f) return false;
-            return GlassOpenToWeather(leavesCover: true);   // rain does not get through leaves
+            return GlassOpenToWeather(leavesCover: true, precipitation: true);   // rain does not get through leaves
         }
 
         /// <summary>
-        /// The glass faces the weather: open sky beside it, or an External Shutter in front that is OPEN.
+        /// The glass faces the weather: open sky beside it (or under cover - ExposedToWeather), or an External Shutter
+        /// in front that is OPEN.
         /// </summary>
-        bool GlassOpenToWeather(bool leavesCover = false)
+        internal bool GlassOpenToWeather(bool leavesCover = false, bool precipitation = false)
         {
             BEUniversalDisplay shutter = ShutterInFront();
             if (shutter != null) return shutter.paneStates.Any(open => open);
-            return ExposedToWeather(out _, leavesCover);
+            return ExposedToWeather(out _, leavesCover, precipitation);
         }
     }
 }

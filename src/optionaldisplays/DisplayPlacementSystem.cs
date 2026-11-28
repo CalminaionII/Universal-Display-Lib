@@ -26,9 +26,12 @@ namespace UniversalDisplayLib.OptionalDisplays
         /// </summary>
         public const string Category = "windowdisplay";
 
+        /// <summary>Just after the lib's own mod system (default 0.1), so the place key sits after its keys in Controls.</summary>
+        public override double ExecuteOrder() => 0.11;
+
         bool active, groundGuests;
-        public static bool IsPile(AssetLocation code) => code != null && code.Path == "groundpile"
-            && (code.Domain == "grounddisplay" || code.Domain == "universalgroundstorage");
+        public static bool IsPile(AssetLocation code) => code != null && (code.Path == "groundpile"
+            && (code.Domain == "grounddisplay" || code.Domain == "universalgroundstorage"));
 
         public override void Start(ICoreAPI api)
         {
@@ -78,6 +81,7 @@ namespace UniversalDisplayLib.OptionalDisplays
             GroundStorageHook.Remove();
             if (groundGuests) ChiselGuests.Remove();
             GroundGhost.Unregister();
+            WallDisplay.Forget();
         }
     }
 }

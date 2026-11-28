@@ -175,7 +175,7 @@ namespace UniversalDisplayLib
             bool exposed = shutter != null ? (shutter.ExposedToWeather(out outsidePos) || true) : ExposedToWeather(out outsidePos);
             int settleSnow = 0;
             // snow, like rain, does not get through leaves overhead (the frost does)
-            bool snowReaches = shutter != null || ExposedToWeather(out _, leavesCover: true);
+            bool snowReaches = shutter != null || ExposedToWeather(out _, leavesCover: true, precipitation: true);
             bool frostOn = UniversalDisplayLibConfig.Current?.FrostOnWindows != false;
             bool snowOn = UniversalDisplayLibConfig.Current?.SnowOnWindows != false;
             if ((frostOn || snowOn) && exposed)
@@ -366,9 +366,9 @@ namespace UniversalDisplayLib
                     if (ba.GetBlockEntity(at) is BEUniversalDisplay or BEAutoBoxesFiller) return face;
                     continue;
                 }
-                Block there = ba.GetBlock(at, BlockLayersAccess.Solid);
-                if (there.Id != 0 && there.Replaceable < 6000 && ba.GetBlockEntity(at) is not BEAutoBoxesFiller) continue;
-                if (!OpenToSky(ba, at)) continue;
+                if (!Passable(ba, at)) continue;
+                // under cover counts: the frost and the grime still go on that side (ExposedToWeather)
+                if (!OpenToSky(ba, at) && !SkyStraightOut(ba, at, face)) continue;
                 if (face == placedOut) return face;
                 found ??= face;
             }

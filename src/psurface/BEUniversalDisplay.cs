@@ -1221,21 +1221,48 @@ namespace UniversalDisplayLib
         void RefreshSupport(bool react)
         {
             if (Api == null) return;
-            BlockPos below = Pos.DownCopy();
-            Cuboidf[] boxes = Api.World.BlockAccessor.GetBlock(below)?.GetCollisionBoxes(Api.World.BlockAccessor, below)
-                              ?? Array.Empty<Cuboidf>();
+            Cuboidf[] boxes = SupportBelow();
             if (!UpdateSupport(boxes)) return;
             if (!react) return;
 
-            if (Api.Side == EnumAppSide.Server && !boxes.Any(b => b != null)
+            // a pile whose surfaces are each held by their own neighbour (supportPerSurface) is not broken whole: its
+            // walls and ceiling may still be held - only the floor's items drop (DropUnheldSurfaces, on the change)
+            if (Api.Side == EnumAppSide.Server && !boxes.Any(b => b != null) && !SupportPerSurface
                 && Block?.Attributes?["needsSupport"].AsBool(false) == true)
             {
                 Api.World.BlockAccessor.BreakBlock(Pos, null);
                 return;
             }
+            if (Api.Side == EnumAppSide.Server && !boxes.Any(b => b != null) && SupportPerSurface)
+            {
+                DropUnheldSurfaces(Pos.DownCopy());
+                if (_removed) return;
+            }
             InvalidateBoxes();
             MarkMeshesDirty();
             if (capi != null) capi.World.BlockAccessor.MarkBlockDirty(Pos);
+        }
+
+        /// <summary>
+        /// The block below's collision boxes WITHOUT this display's own pieces: an item resting low reaches into the
+        /// display or filler below, which then carries its collision - counted as support it lifted the item onto
+        /// itself, it no longer reached down, dropped again, and so on every second.
+        /// </summary>
+        Cuboidf[] SupportBelow()
+        {
+            IBlockAccessor ba = Api.World.BlockAccessor;
+            BlockPos below = Pos.DownCopy();
+            if (ba.GetBlockEntity(below) is BEUniversalDisplay display && !display.IsEmbedded)
+                return display.CollisionExcept(Pos) ?? Array.Empty<Cuboidf>();
+            if (ba.GetBlockEntity(below) is BEAutoBoxesFiller filler && filler.AllOwners().Any(o => o.Equals(Pos)))
+            {
+                var pieces = new List<Cuboidf>();
+                foreach (BlockPos who in filler.AllOwners())
+                    if (!who.Equals(Pos) && AutoBoxes.OwnerAt(ba, who) is { } o && o.AutoCollisionAt(below) is { } got)
+                        pieces.AddRange(got);
+                return pieces.ToArray();
+            }
+            return ba.GetBlock(below)?.GetCollisionBoxes(ba, below) ?? Array.Empty<Cuboidf>();
         }
 
         // Compare model-derived coordinates without formatting every box every second. Copy only on a change: game/mod
@@ -1276,7 +1303,8 @@ namespace UniversalDisplayLib
         float SupportUnder(DisplaySlotId loc, DisplaySurface surface, DisplayableAttributes selfAttr,
                            KeyValuePair<string, ItemSlot>[] slots)
         {
-            if (loc == null || surface == null || !FollowSupport) return 0f;
+            // only a level floor sinks into the block below - a wall's or a ceiling's items stay where they hang
+            if (loc == null || surface == null || !FollowSupport || surface.IsPosed) return 0f;
             DisplayableAttributes baseAttr = selfAttr;
             string baseId = loc.WithY(0).Encoded;
             if (loc.Y > 0)
@@ -1561,6 +1589,7 @@ namespace UniversalDisplayLib
             _allBoxes = null;
             _collisionBoxes = null;
             _collisionWithGuests = null;
+            _footprints = null;
         }
 
         private CuboidfWithId Rotated(Cuboidf box, string id)
@@ -1613,6 +1642,16 @@ namespace UniversalDisplayLib
             return (IsPlacingPreview() ? pads : all) ?? Array.Empty<Cuboidf>();
         }
 
+        /// <summary>Does a guest's item lie under this pad, reaching up to it (x / z overlap, its top at the pad)?</summary>
+        static bool OverGuestItem(Cuboidf pad, List<Cuboidf> items)
+        {
+            const float e = 0.001f;
+            foreach (Cuboidf g in items)
+                if (g.X2 > pad.X1 + e && g.X1 < pad.X2 - e && g.Z2 > pad.Z1 + e && g.Z1 < pad.Z2 - e
+                    && g.Y2 >= pad.Y1 - 0.02f && g.Y1 <= pad.Y2) return true;
+            return false;
+        }
+
         void RefreshDirtyGuestBoxes()
         {
             BEUniversalDisplay[] known = guests;
@@ -1662,13 +1701,29 @@ namespace UniversalDisplayLib
             var upperPads = new List<CuboidfWithId>();
             // an open drawer's pads, handed to every space the block reaches (DrawerCells)
             var drawerPads = new List<CuboidfWithId>();
+            // pads on a surface sitting at an angle - the parts' own boxes are cut down under them (TiltedSurfaces)
+            // (made only when one turns up - most displays have none)
+            List<Cuboidf> turnedPads = null;
+            HashSet<string> turnedIds = null;
+            // a ground pile's floor resting on another display's item reaching up into this space (a stack from the pile
+            // below): the floor spots over it would lie on the item's top and catch the aim meant for the item - so it
+            // can be stacked on (snapping) and taken off. Those spots give way; the box count stays.
+            List<Cuboidf> guestItems = null;
+            if (bh != null && FollowSupport && !IsEmbedded)
+                foreach (BEUniversalDisplay guest in Guests())
+                {
+                    if (guest._removed) continue;
+                    foreach (Cuboidf box in guest.AutoBoxesAt(Pos))
+                        if (DisplaySlotId.Decode((box as CuboidfWithId)?.Id) is { IsPlacedItem: true })
+                            (guestItems ??= new List<Cuboidf>()).Add(box);
+                }
             if (bh != null)
             {
                 // Placement pads FIRST: a measured box level with a pad (a Static part under a surface) must not win
                 // the tie and swallow the click - the pads are what placing aims at. Placement pads, flattened to a
                 // 1-voxel lip like vanilla. A stacked surface contributes none, so it cannot be aimed at — the window
                 // above covers it.
-                foreach (CuboidfWithId pad in IsEmbedded ? Array.Empty<CuboidfWithId>() : bh.GridBoxes)
+                foreach (CuboidfWithId pad in IsEmbedded || PlacedByBlockFaces ? Array.Empty<CuboidfWithId>() : bh.GridBoxes)
                 {
                     // a pad set below lands in upperPads when its surface is in ANOTHER space (a 2-high shelf's upper
                     // shelves) - see SetPadCells
@@ -1687,28 +1742,49 @@ namespace UniversalDisplayLib
                     // a pad in a drawer: where the drawer rests now, and none to aim at while it is shut
                     // (MovingSurfaces.cs)
                     Cuboidf padBox = pad;
-                    bool inDrawer = false;
-                    if (bh.HasMovingSurfaces && DisplaySlotId.Decode(pad.Id) is { } padSpot
-                        && bh.GetSurface(padSpot.SurfaceIndex) is { IsMoving: true } padSurface)
+                    bool inDrawer = false, turned = false, sideways = false;
+                    if (bh.HasPosedSurfaces && DisplaySlotId.Decode(pad.Id) is { } padSpot
+                        && bh.GetSurface(padSpot.SurfaceIndex) is { IsPosed: true } padSurface)
                     {
+                        // shut away in a drawer: nothing to aim at, but the box count stays
                         if (SurfaceShut(padSurface)) { boxes.Add(HiddenBox(pad.Id)); continue; }
-                        padBox = PosedBox(pad, padSurface);
-                        inDrawer = true;
+                        // a surface sitting at an angle (tilted in the shape, or a part opened at one): its 1/16 lip is
+                        // turned with it and kept whole - flattened to one height it would sit under the sloped floor
+                        turned = SurfaceTurnedNow(padSurface);
+                        padBox = PosedBox(turned ? new Cuboidf(pad.X1, pad.Y1 - 0.0625f, pad.Z1, pad.X2, pad.Y2, pad.Z2) : pad, padSurface);
+                        inDrawer = padSurface.IsMoving;
+                        sideways = turned && OutwardOf(padSurface).Axis != 1;
                     }
 
                     CuboidfWithId rotated = Rotated(padBox, pad.Id);
+                    if (turned)
+                    {
+                        // a floor at an angle cuts the parts' boxes under it (CutUnderTurnedPads); a surface standing
+                        // on its side (a pane's glass, a pile's wall) lies against parts, not over them - it cuts nothing
+                        if (!sideways)
+                        {
+                            (turnedPads ??= new List<Cuboidf>()).Add(rotated);
+                            (turnedIds ??= new HashSet<string>()).Add(pad.Id);
+                        }
+                        if (inDrawer) drawerPads.Add(rotated);
+                        else if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
+                        boxes.Add(rotated);
+                        continue;
+                    }
                     rotated.Y1 -= 0.0625f;
                     if (inDrawer) drawerPads.Add(rotated);
                     else if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
                     if (FollowSupport)
                         rotated.Y1 += SupportVoxels((rotated.X1 + rotated.X2) * 8f, (rotated.Z1 + rotated.Z2) * 8f, 0.25f, 0.25f) / 16f;
                     rotated.Y2 = rotated.Y1 + 0.0625f;
+                    if (guestItems != null && OverGuestItem(rotated, guestItems)) { boxes.Add(HiddenBox(pad.Id)); continue; }
                     boxes.Add(rotated);
                 }
 
                 // The window itself, measured from its model (AutoBoxes Kit + Reach.PaneBoxes): each leaf and each
                 // Static group, whole from every block it reaches.
-                foreach (Cuboidf box in AutoBoxesAt(Pos)) boxes.Add(box);
+                _turnedPadIds = turnedIds ?? NoTurnedPads;
+                foreach (Cuboidf box in CutUnderTurnedPads(AutoBoxesAt(Pos), turnedPads)) boxes.Add(box);
 
                 // Another window's leaf open into this block (a classic window into an open External Shutter's block):
                 // outlined here and clickable, the click going on to that window. Before the placed items, so the
@@ -1785,7 +1861,7 @@ namespace UniversalDisplayLib
                     Cuboidf drawn = capi == null || bySize || shutAway ? null : DrawnItemBox(kv.Key, slot, slots);
                     CuboidfWithId footprint = shutAway
                         ? HiddenBox(DisplaySlotId.PlacedPrefix + kv.Key)
-                        : Rotated(surface.IsMoving ? PosedBox(itemBox, surface) : itemBox, DisplaySlotId.PlacedPrefix + kv.Key);
+                        : Rotated(surface.IsPosed ? PosedBox(itemBox, surface) : itemBox, DisplaySlotId.PlacedPrefix + kv.Key);
                     if (shutAway)
                     {
                         withItems.Add(footprint);
@@ -1822,7 +1898,9 @@ namespace UniversalDisplayLib
 
         private bool IsPlacingPreview()
         {
-            if (IsEmbedded) return false; // real voxels are the pads; keep stored-item targets visible
+            // real voxels are the pads (a chiselled display) or the faces of the blocks round it (a ground pile with walls
+            // and a ceiling): keep stored-item targets visible
+            if (IsEmbedded || PlacedByBlockFaces) return false;
             if (capi == null) return false;
 
             // The explicit outline control must expose placed-item boxes as well as drawing them. Otherwise a
@@ -2104,6 +2182,19 @@ namespace UniversalDisplayLib
                            || boxId.StartsWith(PartBoxPrefix, StringComparison.Ordinal)
                            || boxId.StartsWith("pane", StringComparison.Ordinal)
                            || boxId.StartsWith("frame", StringComparison.Ordinal);
+
+            // A PART THAT CARRIES ITEMS SHUT (frameBoxGroups surfacesUsableShut - a window leaf's glass): its placing
+            // spots lie over the part, so an empty hand on an empty spot opens / shuts that pane, as a click on the part
+            // always did
+            if (!onFrame && (held == null || held.Empty) && !controls.Sneak
+                && DisplaySlotId.Decode(boxId) is { IsPlacedItem: false } glassSpot
+                && SurfaceBehavior?.GetSurface(glassSpot.SurfaceIndex) is { IsMoving: true } glassSurface
+                && SurfacesUsableShut(glassSurface.MovingPane)
+                && GetSelectedNonEmptySlotId(blockSel) == null)
+            {
+                boxId = PaneBoxId(glassSurface.MovingPane, 0);
+                onFrame = true;
+            }
 
             // 1. Ctrl + wrench on the frame → swap the whole block
             if (BlockBehaviorDisplaySurfaces.IsSwapAimPoint(SurfaceBehavior, boxId) && ctrl && isWrench)
@@ -2522,6 +2613,9 @@ namespace UniversalDisplayLib
         {
             BlockBehaviorDisplaySurfaces bh = SurfaceBehavior;
             if (bh == null || hitInBlock == null) return null;
+            // a surface turned in the shape (a pile's wall, a slope): the point taken back through the block's turn and
+            // the surface's tilt, then the pad under it on the level surface
+            if (bh.HasPosedSurfaces && PosedPadSelectionAt(bh, hitInBlock, surfaceIndex ?? -1) is { } posed) return posed;
             foreach (CuboidfWithId r in RotatedPads(bh, surfaceIndex ?? -1))
             {
                 if (hitInBlock.X < r.X1 || hitInBlock.X >= r.X2 || hitInBlock.Z < r.Z1 || hitInBlock.Z >= r.Z2) continue;
@@ -2543,6 +2637,31 @@ namespace UniversalDisplayLib
         /// grids (GridGeneration) or the block's behaviour change. Read on the main thread; a race only builds a list
         /// twice.
         /// </summary>
+        BlockSelection PosedPadSelectionAt(BlockBehaviorDisplaySurfaces bh, Vec3d hit, int surfaceIndex)
+        {
+            Cuboidf p = new Cuboidf((float)hit.X, (float)hit.Y, (float)hit.Z, (float)hit.X, (float)hit.Y, (float)hit.Z)
+                .RotatedCopyRad(0f, -MeshAngleRad, 0f, new Vec3d(0.5, 0.0, 0.5));
+            foreach (DisplaySurface s in bh.Surfaces)
+            {
+                if (!s.IsPosed || (surfaceIndex >= 0 && s.Index != surfaceIndex) || SurfaceShut(s)) continue;
+                var (ux, uy, uz) = Unposed(s, p.X1, p.Y1, p.Z1);
+                // only a point on (or just off) that surface - not one on another surface of the block
+                if (Math.Abs(uy - s.VoxelPosition.Y / 16.0) > 1.5 / 16.0) continue;
+                foreach (CuboidfWithId pad in bh.GridBoxesForSurface(s.Index))
+                {
+                    if (ux < pad.X1 || ux >= pad.X2 || uz < pad.Z1 || uz >= pad.Z2) continue;
+                    return new BlockSelection
+                    {
+                        Position = Pos.Copy(),
+                        HitPosition = hit.Clone(),
+                        Face = BlockFacing.UP,
+                        SelectionBoxId = pad.Id
+                    };
+                }
+            }
+            return null;
+        }
+
         private CuboidfWithId[] RotatedPads(BlockBehaviorDisplaySurfaces bh, int surfaceIndex)
         {
             RotatedPadCache cache = _rotatedPads;
@@ -4438,6 +4557,13 @@ namespace UniversalDisplayLib
                         for (int n = 0; n < panes.OpenParts[i].Length; n++) boxes.Add((panes.OpenParts[i][n], PaneBoxId(i, n)));
                         continue;
                     }
+                    // the same while SHUT when its surfaces are used shut too (surfacesUsableShut - a window leaf's
+                    // glass): one box round the leaf would hide the spots on the glass
+                    if (!isOpen && groups[i].SurfacesUsableShut && PaneCarriesSurface(i) && i < panes.ShutNamed.Length && panes.ShutNamed[i].Length > 0)
+                    {
+                        for (int n = 0; n < panes.ShutNamed[i].Length; n++) boxes.Add((panes.ShutNamed[i][n].box, PaneBoxId(i, n)));
+                        continue;
+                    }
                     Cuboidf leaf = isOpen ? panes.Open[i] ?? panes.Shut[i] : panes.Shut[i];
                     if (leaf != null) boxes.Add((leaf, "pane" + i));
                 }
@@ -4620,9 +4746,68 @@ namespace UniversalDisplayLib
             // both sides so a click's index means the same box. Pads first, or the layout's whole frame box ties with
             // the pad at the shelf top and wins.
             Cuboidf[] pads = _padCells.TryGetValue(key, out var foundPads) ? foundPads : Array.Empty<Cuboidf>();
+            own = CutUnderTurnedPadsCached(key, own, pads);
             Vec3f shift = Api == null ? null : SidingShift.At(Pos, Block);
             return fillerSelectionCache.GetOrAdd(key, _ => new DisplayBoxCache())
                 .Get(own, pads, items, shift?.X ?? 0f, shift?.Z ?? 0f);
+        }
+
+        // ── Tilted surfaces ────────────────────────────────────────────────────────────────────────────────────────
+        // A part turned at an angle (a sloped board, a bin tipped open) still gets an AXIS-ALIGNED box from the game,
+        // the box round all of it - on a slope that box rises above the surface and the aim hits it before the pads.
+        // So under a tilted surface's pads every part's box is cut down to just below the lowest pad it overlaps. The
+        // outlined pane boxes (ids "pane...") are left whole: they are what you click to open and shut. The box count
+        // never changes (a box cut away entirely is left as a sliver), so the server and the client still agree on
+        // every index.
+
+        /// <summary>Ids of the pads on surfaces sitting at an angle, from the last box rebuild.</summary>
+        HashSet<string> _turnedPadIds = NoTurnedPads;
+
+        /// <summary>Shared "none" - never added to (a display with tilted pads gets its own set).</summary>
+        static readonly HashSet<string> NoTurnedPads = new();
+
+        /// <summary>Per space, the cut boxes - made the first time a display with tilted pads needs one (most never do).</summary>
+        System.Collections.Concurrent.ConcurrentDictionary<(int, int, int), (Cuboidf[] own, Cuboidf[] pads, Cuboidf[] cut)> _cutCells;
+
+        Cuboidf[] CutUnderTurnedPadsCached((int, int, int) key, Cuboidf[] own, Cuboidf[] pads)
+        {
+            if (_turnedPadIds.Count == 0 || own.Length == 0 || pads.Length == 0) return own;
+            var cells = _cutCells ??= new System.Collections.Concurrent.ConcurrentDictionary<(int, int, int), (Cuboidf[] own, Cuboidf[] pads, Cuboidf[] cut)>();
+            if (cells.TryGetValue(key, out var hit) && ReferenceEquals(hit.own, own) && ReferenceEquals(hit.pads, pads)) return hit.cut;
+            var turned = pads.Where(p => p is CuboidfWithId id && id.Id != null && _turnedPadIds.Contains(id.Id)).ToList();
+            Cuboidf[] cut = turned.Count == 0 ? own : CutUnderTurnedPads(own, turned);
+            cells[key] = (own, pads, cut);
+            return cut;
+        }
+
+        static Cuboidf[] CutUnderTurnedPads(Cuboidf[] parts, List<Cuboidf> turnedPads)
+        {
+            if (turnedPads == null || turnedPads.Count == 0 || parts == null || parts.Length == 0) return parts;
+            var result = new Cuboidf[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Cuboidf part = parts[i];
+                result[i] = part;
+                if (part is CuboidfWithId named && named.Id != null && named.Id.StartsWith("pane", StringComparison.Ordinal)) continue;
+                float x1 = Math.Min(part.X1, part.X2), x2 = Math.Max(part.X1, part.X2);
+                float y1 = Math.Min(part.Y1, part.Y2), y2 = Math.Max(part.Y1, part.Y2);
+                float z1 = Math.Min(part.Z1, part.Z2), z2 = Math.Max(part.Z1, part.Z2);
+                float lowest = float.MaxValue;
+                foreach (Cuboidf pad in turnedPads)
+                {
+                    float px1 = Math.Min(pad.X1, pad.X2), px2 = Math.Max(pad.X1, pad.X2);
+                    float py1 = Math.Min(pad.Y1, pad.Y2);
+                    float pz1 = Math.Min(pad.Z1, pad.Z2), pz2 = Math.Max(pad.Z1, pad.Z2);
+                    if (px1 >= x2 || px2 <= x1 || pz1 >= z2 || pz2 <= z1 || py1 >= y2) continue;
+                    lowest = Math.Min(lowest, py1);
+                }
+                if (lowest == float.MaxValue) continue;
+                float top = Math.Max(y1 + 0.001f, lowest);
+                result[i] = part is CuboidfWithId withId
+                    ? new CuboidfWithId(x1, y1, z1, x2, top, z2) { Id = withId.Id }
+                    : new Cuboidf(x1, y1, z1, x2, top, z2);
+            }
+            return result;
         }
 
         // ── Items reaching past the block ──────────────────────────────────────────────────────────────────────────────────────────────────────

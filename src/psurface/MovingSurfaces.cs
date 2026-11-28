@@ -30,14 +30,55 @@ public partial class BEUniversalDisplay
     bool PaneOpen(int pane) => pane >= 0 && paneStates != null && pane < paneStates.Length && paneStates[pane];
 
     /// <summary>
-    /// Where the surface's part rests now: its open pose while its pane is open, else null (as in the shape).
+    /// Where the surface rests now: its tilt (a surface turned in the shape), then its open pose while its pane is
+    /// open; null for a level surface that is not moved (as in the shape).
     /// </summary>
-    float[] StillPose(DisplaySurface surface) =>
-        surface != null && surface.IsMoving && PaneOpen(surface.MovingPane) ? surface.OpenPose : null;
+    float[] StillPose(DisplaySurface surface)
+    {
+        if (surface == null) return null;
+        float[] open = surface.IsMoving && PaneOpen(surface.MovingPane) ? surface.OpenPose : null;
+        float[] rest = surface.RestPose;
+        if (open == null) return rest;
+        if (rest == null) return open;
+        // both are fixed for the surface, so the open-and-tilted pose is worked out once (a race only does it twice)
+        return surface.OpenRestPose ??= MulColumnMajor(open, rest);
+    }
+
+    /// <summary>a x b for column-major 4x4 matrices (b applied first).</summary>
+    static float[] MulColumnMajor(float[] a, float[] b)
+    {
+        var r = new float[16];
+        for (int c = 0; c < 4; c++)
+            for (int row = 0; row < 4; row++)
+            {
+                float s = 0f;
+                for (int k = 0; k < 4; k++) s += a[k * 4 + row] * b[c * 4 + k];
+                r[c * 4 + row] = s;
+            }
+        return r;
+    }
+
+    /// <summary>A pose that turns (not only moves): its pads and boxes cannot be flattened to one height.</summary>
+    static bool PoseTurns(float[] p) =>
+        p != null && (Math.Abs(p[1]) > 1e-4f || Math.Abs(p[2]) > 1e-4f || Math.Abs(p[4]) > 1e-4f
+                      || Math.Abs(p[6]) > 1e-4f || Math.Abs(p[8]) > 1e-4f || Math.Abs(p[9]) > 1e-4f);
+
+    /// <summary>Whether this surface sits turned right now (tilted in the shape, or opened at an angle).</summary>
+    internal bool SurfaceTurnedNow(DisplaySurface surface) => PoseTurns(StillPose(surface));
 
     /// <summary>A surface in a part that is shut away: nothing placed or taken there.</summary>
     internal bool SurfaceShut(DisplaySurface surface) =>
-        surface != null && ((surface.IsMoving && !PaneOpen(surface.MovingPane)) || SurfaceCovered(surface.Index));
+        surface != null && ((surface.IsMoving && !PaneOpen(surface.MovingPane) && !SurfacesUsableShut(surface.MovingPane)) || SurfaceCovered(surface.Index));
+
+    /// <summary>
+    /// frameBoxGroups[pane].surfacesUsableShut: the surfaces on that pane's moving part take items with it shut as
+    /// well as open - a window leaf's glass, where a drawer's floor is shut away.
+    /// </summary>
+    internal bool SurfacesUsableShut(int pane)
+    {
+        FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups;
+        return groups != null && pane >= 0 && pane < groups.Length && groups[pane].SurfacesUsableShut;
+    }
 
     /// <summary>A surface under a shut lid: a pane whose coversSurfaces lists it is shut.</summary>
     bool SurfaceCovered(int surfaceIndex)
@@ -57,12 +98,17 @@ public partial class BEUniversalDisplay
 
     /// <summary>
     /// The frame an item's matrix starts from: the block's turn, and on a surface in a moving part, where that part
-    /// rests. <paramref name="localOnly"/>: neither (the drawer's animated model - its animation moves them).
+    /// rests. <paramref name="localOnly"/>: neither (the drawer's animated model - its animation moves them), only a
+    /// tilt the surface has in the shape.
     /// </summary>
     Matrixf PlacedFrame(DisplaySurface surface, bool localOnly)
     {
         var m = new Matrixf().Translate(0.5f, 0f, 0.5f);
-        if (localOnly) return m;
+        if (localOnly)
+        {
+            if (surface?.RestPose != null) m.Translate(-0.5f, 0f, -0.5f).Mul(surface.RestPose).Translate(0.5f, 0f, 0.5f);
+            return m;
+        }
         m.RotateYDeg(Block.Shape?.rotateY ?? 0f).RotateY(MeshAngleRad);
         float[] pose = StillPose(surface);
         if (pose != null) m.Translate(-0.5f, 0f, -0.5f).Mul(pose).Translate(0.5f, 0f, 0.5f);

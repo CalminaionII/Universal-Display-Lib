@@ -36,7 +36,7 @@ public sealed class ChiselShelfSystem : ModSystem
     sealed class SelectionCache
     {
         public Cuboidf[] Items, Result;
-        public int Depth;
+        public int DX, DY, DZ;
         public bool Embedded;
     }
     static readonly System.Func<IBlockAccessor, BlockPos, BEUniversalDisplay> resolver = (accessor, pos)
@@ -205,9 +205,11 @@ public sealed class ChiselShelfSystem : ModSystem
                 .Append(resolver(blockAccessor, pos)).Where(be => be != null).Distinct())
             {
                 if (display.Api is ICoreClientAPI client && GroundStorageHook.IsChiselling(client.World.Player?.InventoryManager?.ActiveHotbarSlot, client.World.Player)) return;
-                int depth = pos.Y - display.Pos.Y;
-                var items = depth == 0 ? display.GetSelectionBoxes() : display.AutoBoxesAt(pos);
-                __result = AppendDisplayReach(__result ?? Array.Empty<Cuboidf>(), items, depth, display.IsEmbedded);
+                // a carved wall's item can reach the space beside the block, a ceiling's the one below - not only up
+                var reach = new Vec3i(display.Pos.X - pos.X, display.Pos.Y - pos.Y, display.Pos.Z - pos.Z);
+                bool own = reach.X == 0 && reach.Y == 0 && reach.Z == 0;
+                var items = own ? display.GetSelectionBoxes() : display.AutoBoxesAt(pos);
+                __result = AppendDisplayReach(__result ?? Array.Empty<Cuboidf>(), items, reach, display.IsEmbedded);
             }
         }
         catch (Exception e) { Failure(null, e); }
@@ -239,18 +241,22 @@ public sealed class ChiselShelfSystem : ModSystem
         => AppendReach(own, items, 0);
 
     internal static Cuboidf[] AppendReach(Cuboidf[] own, Cuboidf[] items, int depth)
-        => AppendDisplayReach(own, items, depth, true);
+        => AppendDisplayReach(own, items, new Vec3i(0, -depth, 0), true);
 
-    static Cuboidf[] AppendDisplayReach(Cuboidf[] own, Cuboidf[] items, int depth, bool embedded)
+    /// <summary><paramref name="reach"/>: from this space to the display whose items these are.</summary>
+    static Cuboidf[] AppendDisplayReach(Cuboidf[] own, Cuboidf[] items, Vec3i reach, bool embedded)
     {
         var entry = selectionCache.GetValue(own, _ => new SelectionCache());
         lock (entry)
         {
-            if (ReferenceEquals(entry.Items, items) && entry.Depth == depth && entry.Embedded == embedded) return entry.Result;
+            if (ReferenceEquals(entry.Items, items) && entry.DX == reach.X && entry.DY == reach.Y && entry.DZ == reach.Z
+                && entry.Embedded == embedded) return entry.Result;
             entry.Items = items;
-            entry.Depth = depth;
+            entry.DX = reach.X; entry.DY = reach.Y; entry.DZ = reach.Z;
             entry.Embedded = embedded;
-            string prefix = (depth == 0 ? "" : BEUniversalDisplay.GuestBoxPrefix + "0," + (-depth) + ",0:") + (embedded ? BEUniversalDisplay.EmbeddedBoxPrefix : "");
+            bool here = reach.X == 0 && reach.Y == 0 && reach.Z == 0;
+            string prefix = (here ? "" : BEUniversalDisplay.GuestBoxPrefix + reach.X + "," + reach.Y + "," + reach.Z + ":")
+                + (embedded ? BEUniversalDisplay.EmbeddedBoxPrefix : "");
             entry.Result = own.Concat(items.OfType<CuboidfWithId>()
                 .Where(b => DisplaySlotId.Decode(b.Id) is { IsPlacedItem: true })
                 .Select(b => (Cuboidf)new CuboidfWithId(b) { Id = prefix + b.Id })).ToArray();
@@ -283,21 +289,30 @@ public sealed class ChiselShelfSystem : ModSystem
     {
         try
         {
-            var items = new List<(Cuboidf Box, bool OnFloor)>();
+            var items = new List<(Cuboidf Box, Cuboidf Support)>();
             var own = __instance.GetBehavior<BEBehaviorChiselShelf>()?.Display;
             if (own?.Inventory.Empty == false) items.AddRange(own.EmbeddedItemFootprints());
             if (__instance.Api != null)
             {
                 var accessor = __instance.Api.World.BlockAccessor;
                 foreach (var lower in BEUniversalDisplay.StorageGuestsAt(accessor, __instance.Pos))
-                    foreach (var box in lower.AutoBoxesAt(__instance.Pos)) items.Add((box, false));
-                // ITEMS RESTING ON TOP: a Ground Display pile in the block above stands its items on this block's top
-                // and follows it down, and items on the lowest floor of a chiselled block above rest on it too. Their
-                // boxes are in the upper block, so move them down one block into this one.
-                var above = BEUniversalDisplay.At(accessor, __instance.Pos.UpCopy());
-                if (above != null && (above.FollowSupport || above.IsEmbedded) && above.Inventory?.Empty == false)
-                    foreach (var (box, onFloor) in above.EmbeddedItemFootprints())
-                        if (onFloor && box.Y1 < 1 / 16f + BEUniversalDisplay.FitSlack) items.Add((box.OffsetCopy(0, 1, 0), true));
+                    foreach (var box in lower.AutoBoxesAt(__instance.Pos)) items.Add((box, null));
+                // ITEMS RESTING ON THIS BLOCK FROM NEXT DOOR: a Ground Display pile above stands its items on this
+                // block's top (and a pile's wall or ceiling hangs them on a side or underside), and the items on the
+                // carved faces of a chiselled block next door at depth 0 rest on this block too. Only the layer they
+                // stand on matters here, moved into this block's frame.
+                foreach (BlockFacing side in BlockFacing.ALLFACES)
+                {
+                    var next = BEUniversalDisplay.At(accessor, __instance.Pos.AddCopy(side));
+                    if (next == null || next.Inventory?.Empty != false) continue;
+                    if (!next.IsEmbedded && !next.FollowSupport && !DisplayPlacementSystem.IsPile(next.Block?.Code)) continue;
+                    foreach (var (_, support) in next.EmbeddedItemFootprints())
+                    {
+                        if (support == null) continue;
+                        var here = support.OffsetCopy(side.Normali.X, side.Normali.Y, side.Normali.Z);
+                        if (Overlap(here, new Cuboidf(0, 0, 0, 1, 1, 1), .0001f)) items.Add((null, here));
+                    }
+                }
             }
             if (items.Count == 0) return true;
 
@@ -313,7 +328,7 @@ public sealed class ChiselShelfSystem : ModSystem
     /// Why this stroke may not happen with these items in the block (a lang key), or null when it may.
     /// </summary>
     internal static string ChiselRefusal(VSSurvivalMod.Systems.ChiselModes.ChiselMode mode, Vec3i voxelPos, BlockFacing facing,
-        bool isBreak, List<(Cuboidf Box, bool OnFloor)> items)
+        bool isBreak, List<(Cuboidf Box, Cuboidf Support)> items)
     {
         if (mode == null || voxelPos == null || facing == null) return "universaldisplaylib:displayplacement-chisel-occupied";
         string name = mode.GetType().Name;
@@ -328,13 +343,12 @@ public sealed class ChiselShelfSystem : ModSystem
         var at = isBreak ? voxelPos : voxelPos.Clone().Add(size * facing.Normali.X, size * facing.Normali.Y, size * facing.Normali.Z);
         var cube = new Cuboidf(at.X / 16f, at.Y / 16f, at.Z / 16f, (at.X + size) / 16f, (at.Y + size) / 16f, (at.Z + size) / 16f);
         const float s = BEUniversalDisplay.FitSlack;
-        foreach (var (box, onFloor) in items)
+        foreach (var (box, support) in items)
         {
-            if (box == null) continue;
             // Adding material into an item (the same half voxel of give as placing).
-            if (!isBreak && Overlap(cube, box, s)) return "universaldisplaylib:displayplacement-chisel-item";
-            // Taking away the layer an item stands on.
-            if (isBreak && onFloor && Overlap(cube, new Cuboidf(box.X1 + s, box.Y1 - 1 / 16f, box.Z1 + s, box.X2 - s, box.Y1, box.Z2 - s), .0001f))
+            if (!isBreak && box != null && Overlap(cube, box, s)) return "universaldisplaylib:displayplacement-chisel-item";
+            // Taking away the layer an item stands on (behind it on a wall, above it on a ceiling).
+            if (isBreak && support != null && Overlap(cube, support, .0001f))
                 return "universaldisplaylib:displayplacement-chisel-item";
         }
         return null;
@@ -428,9 +442,10 @@ public sealed class ChiselShelfSystem : ModSystem
             var owner = aim?.Position == null ? null : BEUniversalDisplay.At(client.World.BlockAccessor, aim.Position);
             if (owner != null && DisplaySlotId.Decode(aim.SelectionBoxId) is { IsPlacedItem: true })
             {
-                int dy = aim.Position.Y - selection.Position.Y;
+                int dx = aim.Position.X - selection.Position.X, dy = aim.Position.Y - selection.Position.Y,
+                    dz = aim.Position.Z - selection.Position.Z;
                 owner.SurfaceBehavior?.RenderSelectionBoxesOn(owner, aim,
-                    (box, width, colour) => draw(box.OffsetCopy(0, dy, 0), width, colour));
+                    (box, width, colour) => draw(box.OffsetCopy(dx, dy, dz), width, colour));
                 return;
             }
             var held = client.World.Player?.InventoryManager?.ActiveHotbarSlot;

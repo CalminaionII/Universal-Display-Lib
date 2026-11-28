@@ -46,7 +46,10 @@ namespace UniversalDisplayLib
             foreach (string id in SlotIdsIn(turned))
             {
                 float before = old?[id] is FloatAttribute f ? f.value : 0f;
-                turns[id] = new FloatAttribute((float)GameMath.Mod(before + quarters * 90f, 360f));
+                // in the surface's own frame: a floor's turn, none on a carved wall, the other way on a ceiling
+                int surface = DisplaySlotId.Decode(id)?.SurfaceIndex ?? 0;
+                int own = OptionalDisplays.ChiselFaces.SpotQuarters(surface, quarters);
+                turns[id] = new FloatAttribute((float)GameMath.Mod(before + own * 90f, 360f));
             }
             if (turns.Count > 0) turned["rotation"] = turns;
             return turned;
@@ -93,6 +96,10 @@ namespace UniversalDisplayLib
         {
             var loc = DisplaySlotId.Decode(id);
             if (loc == null) return id;
+            // a chiselled block's carved wall goes to the next wall round (same spot on it); a ceiling's spot turns the
+            // other way in its own upside-down frame (OptionalDisplays.ChiselFaces)
+            int surface = OptionalDisplays.ChiselFaces.TurnedSurface(loc.SurfaceIndex, quarters);
+            quarters = OptionalDisplays.ChiselFaces.SpotQuarters(loc.SurfaceIndex, quarters);
             float dx = loc.X - 8f, dz = loc.Z - 8f;
             (float x, float z) = quarters switch
             {
@@ -101,7 +108,7 @@ namespace UniversalDisplayLib
                 3 => (8f - dz, 8f + dx),
                 _ => (loc.X, loc.Z)
             };
-            string turned = DisplaySlotId.Encode(loc.SurfaceIndex, (float)Math.Round(x, 3), (float)Math.Round(z, 3), loc.Y);
+            string turned = DisplaySlotId.Encode(surface, (float)Math.Round(x, 3), (float)Math.Round(z, 3), loc.Y);
             return loc.IsPlacedItem ? DisplaySlotId.PlacedPrefix + turned : turned;
         }
     }

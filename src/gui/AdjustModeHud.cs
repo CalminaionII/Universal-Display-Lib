@@ -39,7 +39,7 @@ namespace UniversalDisplayLib
                 if (IsOpened()) TryClose();
                 return;
             }
-            string text = UniversalDisplayLibMod.ModeName(UniversalDisplayLibMod.Mode);
+            string text = UniversalDisplayLibMod.ModeName(UniversalDisplayLibMod.HeldAdjust(capi) ?? UniversalDisplayLibMod.Mode);
             if (text != shown)
             {
                 SingleComposer.GetDynamicText("mode").SetNewText(text);

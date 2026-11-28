@@ -66,8 +66,71 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
         && double.IsFinite(hit.X) && double.IsFinite(hit.Y) && double.IsFinite(hit.Z)
         && hit.X >= 0 && hit.X < 1 && hit.Z >= 0 && hit.Z < 1 && hit.Y > 0 && hit.Y < 1;
 
+    /// <summary>
+    /// CARVED WALLS AND CEILINGS (and floors): the aim lands on a face of one of the chiselled block's own voxel boxes -
+    /// a floor (TryFloor), the back or side wall of a carving, or the roof of a hollow. <paramref name="depth"/> is in
+    /// voxels: how far the face is in from the block's edge behind it (ChiselFaces). At a block join (the aim on the
+    /// very edge of a block, the next block chiselled) the carved space belongs to the NEXT block, at depth 0 - as a
+    /// floor at a join belongs to the block above.
+    /// </summary>
+    public static bool TryFace(IWorldAccessor world, BlockSelection aim, out BEBehaviorChiselShelf shelf,
+                               out BlockFacing face, out float depth)
+    {
+        shelf = null; depth = 0; face = aim?.Face;
+        if (face == BlockFacing.UP) return TryFloor(world, aim, out shelf, out depth);
+        if (ChiselShelfSystem.StorageBlocked || !ChiselFaces.Handles(face)) return false;
+        if (aim.Position == null || aim.HitPosition == null) return false;
+        var hit = aim.HitPosition;
+        if (!double.IsFinite(hit.X) || !double.IsFinite(hit.Y) || !double.IsFinite(hit.Z)) return false;
+        if (ChiselShelfSystem.EmbeddedAim(world, aim) != null) return false;
+        int axis = ChiselFaces.Axis(face);
+        bool positive = ChiselFaces.Positive(face);
+        double along = ChiselFaces.Comp(hit, axis);
+        // the other two coordinates on the block's own face
+        for (int a = 0; a < 3; a++)
+            if (a != axis && (ChiselFaces.Comp(hit, a) < 0 || ChiselFaces.Comp(hit, a) >= 1)) return false;
+        var ownerAim = BEUniversalDisplay.WindowSelection(world.BlockAccessor, aim);
+        if (ownerAim?.Position?.Equals(aim.Position) != true) return false;
+        var boxes = world.BlockAccessor.GetBlock(aim.Position)?.GetCollisionBoxes(world.BlockAccessor, aim.Position);
+        if (boxes == null) return false;
+        bool OnBoxFace(double plane) => boxes.Any(box => box != null
+            && Math.Abs((positive ? ChiselFaces.Hi(box, axis) : ChiselFaces.Lo(box, axis)) - plane) < .001
+            && Covers(box, hit, axis));
+
+        bool atEdge = positive ? Math.Abs(along - 1) < .0001 : Math.Abs(along) < .0001;
+        if (atEdge)
+        {
+            if (!OnBoxFace(along)) return false;
+            shelf = world.BlockAccessor.GetBlockEntity(aim.Position.AddCopy(face)) is BlockEntityMicroBlock next
+                ? next.GetBehavior<BEBehaviorChiselShelf>() : null;
+            return shelf != null;
+        }
+        if (along <= 0 || along >= 1) return false;
+        var host = world.BlockAccessor.GetBlockEntity(aim.Position) as BlockEntityMicroBlock;
+        shelf = host?.GetBehavior<BEBehaviorChiselShelf>();
+        if (shelf == null || !OnBoxFace(along)) { shelf = null; return false; }
+        depth = (float)(positive ? along * 16 : 16 - along * 16);
+        return true;
+    }
+
+    /// <summary>The hit lies on the box's face across the two axes other than <paramref name="axis"/>.</summary>
+    static bool Covers(Cuboidf box, Vec3d hit, int axis)
+    {
+        for (int a = 0; a < 3; a++)
+        {
+            if (a == axis) continue;
+            double v = ChiselFaces.Comp(hit, a);
+            if (v < ChiselFaces.Lo(box, a) || v > ChiselFaces.Hi(box, a)) return false;
+        }
+        return true;
+    }
+
     public bool PreviewFloor(ICoreClientAPI client, BlockSelection aim, float floor,
                              out BEUniversalDisplay target, out BlockSelection selection)
+        => PreviewFace(client, aim, BlockFacing.UP, floor, out target, out selection);
+
+    public bool PreviewFace(ICoreClientAPI client, BlockSelection aim, BlockFacing face, float depth,
+                            out BEUniversalDisplay target, out BlockSelection selection)
     {
         target = null; selection = null;
         if (Display != null)
@@ -80,19 +143,22 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
             preview.EmbeddedRoomCheck = Fits;
             target = preview;
         }
-        int surface = target.EmbeddedSurfaceForFloor(floor);
+        int surface = target.EmbeddedSurfaceFor(face, depth);
         if (surface < 0) return false;
         selection = target.PadSelectionAt(HitInHost(aim), surface);
         return selection != null;
     }
 
     public bool PlaceOnFloor(IPlayer player, BlockSelection aim, float floor)
+        => PlaceOnFace(player, aim, BlockFacing.UP, floor);
+
+    public bool PlaceOnFace(IPlayer player, BlockSelection aim, BlockFacing face, float depth)
     {
         if (GroundStorageHook.IsChiselling(player?.InventoryManager?.ActiveHotbarSlot, player)) return false;
         if (!Api.World.Claims.TryAccess(player, Pos, EnumBlockAccessFlags.Use)) return true;
         var current = Ensure();
         if (current == null) return true;
-        int surface = current.EmbeddedSurfaceForFloor(floor);
+        int surface = current.EmbeddedSurfaceFor(face, depth);
         if (surface < 0) return true;
         return current.TryPutAt(player, HitInHost(aim), surface);
     }
@@ -161,16 +227,24 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
 
     static bool FitsWorldCore(IBlockAccessor accessor, BlockPos owner, Cuboidf item, bool ground)
     {
-        if (item == null || !float.IsFinite(item.Y1) || !float.IsFinite(item.Y2) || (!ground && item.Y1 < 0)) return false;
-        for (int dy = (int)Math.Floor(item.Y1 + .0001f); dy < Math.Ceiling(item.Y2 - .0001f); dy++)
+        if (item == null || !float.IsFinite(item.X1) || !float.IsFinite(item.X2) || !float.IsFinite(item.Y1)
+            || !float.IsFinite(item.Y2) || !float.IsFinite(item.Z1) || !float.IsFinite(item.Z2)) return false;
+        // every space the item reaches: up from a floor, out from a carved wall, down from a ceiling (the display's own
+        // checks keep it inside its block otherwise - InBlockBesidesOutward)
+        int x1 = (int)Math.Floor(item.X1 + .0001f), x2 = (int)Math.Ceiling(item.X2 - .0001f);
+        int y1 = (int)Math.Floor(item.Y1 + .0001f), y2 = (int)Math.Ceiling(item.Y2 - .0001f);
+        int z1 = (int)Math.Floor(item.Z1 + .0001f), z2 = (int)Math.Ceiling(item.Z2 - .0001f);
+        for (int dx = x1; dx < x2; dx++)
+        for (int dy = y1; dy < y2; dy++)
+        for (int dz = z1; dz < z2; dz++)
         {
-            var at = owner.UpCopy(dy);
+            var at = owner.AddCopy(dx, dy, dz);
             if (!accessor.IsValidPos(at)) return false;
-            var local = item.OffsetCopy(0, -dy, 0);
+            var local = item.OffsetCopy(-dx, -dy, -dz);
             var block = accessor.GetBlock(at);
             if (block == null) return false;
             var entity = accessor.GetBlockEntity(at);
-            var boxes = ground && dy == 0 ? Array.Empty<Cuboidf>()
+            var boxes = ground && dx == 0 && dy == 0 && dz == 0 ? Array.Empty<Cuboidf>()
                 : entity is BlockEntityMicroBlock micro ? micro.GetCollisionBoxes(accessor, at)
                 : entity is BEAutoBoxesFiller filler ? filler.AllOwners().Where(pos => !pos.Equals(owner))
                     .SelectMany(pos => BEUniversalDisplay.At(accessor, pos)?.AutoCollisionAt(at) ?? Array.Empty<Cuboidf>()).ToArray()
@@ -182,8 +256,8 @@ public sealed class BEBehaviorChiselShelf : BlockEntityBehavior
                 foreach (var other in BEUniversalDisplay.StorageGuestsAt(accessor, at)
                     .Append(BEUniversalDisplay.At(accessor, at)).Where(be => be != null).Distinct())
                 {
-                    if (!other.Pos.Equals(owner)
-                        && other.EmbeddedItemsIntersect(item.OffsetCopy(0, owner.Y - other.Pos.Y, 0))) return false;
+                    if (!other.Pos.Equals(owner) && other.EmbeddedItemsIntersect(item.OffsetCopy(
+                            owner.X - other.Pos.X, owner.Y - other.Pos.Y, owner.Z - other.Pos.Z))) return false;
                 }
         }
         return true;

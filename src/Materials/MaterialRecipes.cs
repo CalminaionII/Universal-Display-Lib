@@ -81,7 +81,7 @@ namespace UniversalDisplayLib.Materials
         /// Which grid stack stands in which recipe cell: the first placement where every cell's ingredient is satisfied
         /// (the game already said the recipe matches). Shapeless: each stack to the first unused cell it satisfies.
         /// </summary>
-        private static IEnumerable<(string letter, ItemStack stack)> CellsOf(GridRecipe recipe, ItemSlot[] slots, int gridWidth)
+        internal static IEnumerable<(string letter, ItemStack stack)> CellsOf(GridRecipe recipe, ItemSlot[] slots, int gridWidth)
         {
             var cells = recipe.ResolvedIngredients;
             if (gridWidth <= 0) gridWidth = (int)Math.Round(Math.Sqrt(slots.Length));
@@ -124,6 +124,57 @@ namespace UniversalDisplayLib.Materials
             return Array.Empty<(string, ItemStack)>();
         }
 
+        /// <summary>
+        /// MATCH THE COPIED BLOCK: recipe attribute <c>"udMatchMaterials": { "P": { "kind": "framewood", "item":
+        /// "*:plank-{code}" } }</c> - on a recipe that copies its materials from a block in the grid, letter P's items
+        /// must be that block's own <c>kind</c> material: the item's code is read through <c>item</c> ({code} = the
+        /// material) and must equal it - planks of the stand's frame wood, plates of its metal. Letter -> (kind, item
+        /// pattern); empty for an ordinary recipe.
+        /// </summary>
+        public static Dictionary<string, (string kind, string item)> MatchesOf(GridRecipe recipe)
+        {
+            if (recipe == null) return noMatches;
+            return matchMaps.GetValue(recipe, r =>
+            {
+                var map = r.Attributes?[MatchKey];
+                if (map == null || !map.Exists) return noMatches;
+                var result = new Dictionary<string, (string, string)>();
+                try
+                {
+                    foreach (var kv in map.AsObject<Dictionary<string, Newtonsoft.Json.Linq.JObject>>() ?? new())
+                    {
+                        string kind = (string)kv.Value?["kind"], item = (string)kv.Value?["item"];
+                        if (!string.IsNullOrEmpty(kind) && !string.IsNullOrEmpty(item) && item.Contains("{code}")) result[kv.Key] = (kind, item);
+                    }
+                }
+                catch { return noMatches; }
+                return result.Count == 0 ? noMatches : result;
+            });
+        }
+
+        public const string MatchKey = "udMatchMaterials";
+        public const string DropKey = "udDropMaterials";
+        private static readonly ConditionalWeakTable<GridRecipe, Dictionary<string, (string kind, string item)>> matchMaps = new();
+        private static readonly Dictionary<string, (string kind, string item)> noMatches = new();
+
+        /// <summary>
+        /// The material code an item stands for under a pattern such as <c>*:plank-{code}</c> (game:plank-acacia ->
+        /// acacia), or null when it does not fit the pattern.
+        /// </summary>
+        public static string CodeThrough(string pattern, AssetLocation item)
+        {
+            if (pattern == null || item == null) return null;
+            int colon = pattern.IndexOf(':');
+            string domain = colon >= 0 ? pattern.Substring(0, colon) : "game", path = colon >= 0 ? pattern.Substring(colon + 1) : pattern;
+            if (domain != "*" && domain != item.Domain) return null;
+            int at = path.IndexOf("{code}");
+            if (at < 0) return null;
+            string before = path.Substring(0, at), after = path.Substring(at + "{code}".Length);
+            string p = item.Path ?? "";
+            if (p.Length <= before.Length + after.Length || !p.StartsWith(before) || !p.EndsWith(after)) return null;
+            return p.Substring(before.Length, p.Length - before.Length - after.Length);
+        }
+
         /// <summary>Whether the recipe's output takes materials (this kit's behaviour on a block or an item).</summary>
         public static bool OutputUsesMaterials(GridRecipe recipe)
         {
@@ -136,7 +187,17 @@ namespace UniversalDisplayLib.Materials
         internal static void WriteOutput(GridRecipe recipe, ItemSlot[] inputSlots, ItemSlot outputSlot)
         {
             var stack = outputSlot?.Itemstack;
-            if (stack == null || LettersOf(recipe).Count == 0 || !OutputUsesMaterials(recipe)) return;   // another mod's recipe: not ours
+            if (stack == null || !OutputUsesMaterials(recipe)) return;   // another mod's recipe: not ours
+            // "udDropMaterials": ["cloth"] - kinds the made output must not carry on (a stand taken back from its cloth
+            // bins keeps its metal and glass, not the bins' cloth)
+            if (recipe.Attributes?[DropKey] is { Exists: true } dropList && dropList.AsArray<string>() is { Length: > 0 } drop)
+            {
+                var kept = BlockBehaviorMaterials.TypesOf(stack.Attributes);
+                bool dropped = false;
+                foreach (var kind in drop) dropped |= kind != null && kept.Remove(kind);
+                if (dropped) BlockBehaviorMaterials.WriteTypes(stack.Attributes, kept);
+            }
+            if (LettersOf(recipe).Count == 0) return;
             var types = ReadGrid(recipe, inputSlots, 0, stack.Collectible?.Code?.Domain);
             if (types == null) return;
             var all = BlockBehaviorMaterials.TypesOf(stack.Attributes);   // keep anything copied from another ingredient (a pane's glass)

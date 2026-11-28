@@ -195,10 +195,25 @@ namespace UniversalDisplayLib.Materials
             }
             if (from == null) return true;
 
+            // udMatchMaterials: these letters must be the copied block's own material of the named kind (MaterialRecipes
+            // .MatchesOf) - and only that, not whatever kind the item happens to be
+            var match = MaterialRecipes.MatchesOf(recipe);
+            HashSet<ItemStack> matched = null;
+            if (match.Count > 0)
+            {
+                matched = new HashSet<ItemStack>(ReferenceEqualityComparer.Instance);
+                foreach (var (letter, stack) in MaterialRecipes.CellsOf(recipe, ingredients, gridWidth))
+                {
+                    if (stack?.Collectible?.Code == null || !match.TryGetValue(letter, out var rule)) continue;
+                    if (!from.TryGetValue(rule.kind, out string own) || MaterialRecipes.CodeThrough(rule.item, stack.Collectible.Code) != own) return false;
+                    matched.Add(stack);
+                }
+            }
+
             foreach (var slot in ingredients)
             {
                 var stack = slot?.Itemstack;
-                if (stack?.Collectible?.Code == null) continue;
+                if (stack?.Collectible?.Code == null || matched?.Contains(stack) == true) continue;
                 if (TryMaterialOfItem(stack.Collectible.Code, out string kind, out string code, outputBlock.Code?.Domain)
                     && from.TryGetValue(kind, out string wanted) && wanted != code) return false;
             }

@@ -264,6 +264,10 @@ namespace UniversalDisplayLib
             if (_capi == null) return false;
             ClimateCondition cond = _capi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues);
             if (cond == null || cond.Rainfall <= 0.1f || cond.Temperature <= 3f) return false;
+            // a display: heard exactly where the rain drops show on its glass (GlassOpenToWeather - open sky beside it,
+            // under cover only with Covered Windows Get Rain And Snow, an External Shutter in front only while open)
+            if (_be is BEUniversalDisplay window)
+                return window.GlassOpenToWeather(leavesCover: true, precipitation: true);
             return _capi.World.BlockAccessor.GetRainMapHeightAt(pos) <= pos.Y ||
                    _capi.World.BlockAccessor.GetDistanceToRainFall(pos, 3) <= 2;
         }

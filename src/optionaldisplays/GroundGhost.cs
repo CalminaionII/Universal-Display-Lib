@@ -75,8 +75,23 @@ namespace UniversalDisplayLib.OptionalDisplays
                                   out BEUniversalDisplay target, out BlockSelection onTarget)
         {
             target = null; onTarget = null;
-            if (aimed?.Position == null || aimed.HitPosition == null || aimed.Face != BlockFacing.UP || held?.Itemstack == null) return false;
+            if (aimed?.Position == null || aimed.HitPosition == null || held?.Itemstack == null) return false;
             if (GroundStorageHook.IsChiselling(held, capi.World.Player)) return false;
+            // a carved wall or ceiling of a chiselled block (the place key's toggle only, as a pile's walls and ceiling)
+            if (anyDisplayable && ChiselFaces.Handles(aimed.Face)
+                && BEBehaviorChiselShelf.TryFace(capi.World, aimed, out var carvedSide, out BlockFacing sideFace, out float sideDepth)
+                && GroundStorageHook.TakesOver(held, anyDisplayable))
+                return carvedSide.PreviewFace(capi, aimed, sideFace, sideDepth, out target, out onTarget);
+            // the side or underside of a block: the wall or ceiling of the ground pile in front (WallDisplay) - with the place key's toggle only
+            if (WallDisplay.Handles(aimed.Face))
+            {
+                IBlockAccessor wallBa = capi.World.BlockAccessor;
+                if (!anyDisplayable || wallBa.GetBlockEntity(aimed.Position) is BEUniversalDisplay) return false;
+                BlockSelection wallOwner = BEUniversalDisplay.WindowSelection(wallBa, aimed);
+                if (wallOwner?.Position != null && !wallOwner.Position.Equals(aimed.Position)) return false;
+                return WallDisplay.Target(capi, held, aimed, anyDisplayable, out target, out onTarget);
+            }
+            if (aimed.Face != BlockFacing.UP) return false;
 
             if (BEBehaviorChiselShelf.TryFloor(capi.World, aimed, out var carved, out float floor)
                 && GroundStorageHook.TakesOver(held, anyDisplayable))
@@ -101,10 +116,11 @@ namespace UniversalDisplayLib.OptionalDisplays
             var hit = new Vec3d(aimed.HitPosition.X, 0, aimed.HitPosition.Z);
 
             // A pile already there (the aim landed on the top of the block under it): its own pad.
-            if (DisplayPlacementSystem.IsPile(ba.GetBlock(above).Code) && ba.GetBlockEntity(above) is BEUniversalDisplay real)
+            if (DisplayPlacementSystem.IsPile(ba.GetBlock(above).Code)
+                && ba.GetBlockEntity(above) is BEUniversalDisplay real)
             {
                 target = real;
-                onTarget = real.PadSelectionAt(hit);
+                onTarget = real.PadSelectionAt(hit, 0);
                 return onTarget != null;
             }
 
@@ -112,7 +128,7 @@ namespace UniversalDisplayLib.OptionalDisplays
             if (ba.GetBlockEntity(aimed.Position) is BlockEntityGroundStorage || ba.GetBlockEntity(above) is BlockEntityGroundStorage) return false;
             Block onBlock = ba.GetBlock(aimed.Position);
             if (!onBlock.CanAttachBlockAt(ba, pile, aimed.Position, BlockFacing.UP) && !GroundStorageHook.TopUnderAim(ba, onBlock, aimed)) return false;
-            if (ba.GetBlock(above).Replaceable < 6000) return false;
+            if (ba.GetBlock(above).Replaceable < 6000 && WallDisplay.DisplayHelpersOnly(ba, above) == null) return false;
 
             // One phantom, remade when the spot changes or every second (the support under it may have been chiselled).
             long now = capi.World.ElapsedMilliseconds;
@@ -122,7 +138,7 @@ namespace UniversalDisplayLib.OptionalDisplays
                 phantomMade = now;
             }
             target = phantom;
-            onTarget = phantom.PadSelectionAt(hit);
+            onTarget = phantom.PadSelectionAt(hit, 0);
             return onTarget != null;
         }
     }

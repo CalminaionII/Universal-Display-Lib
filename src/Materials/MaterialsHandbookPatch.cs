@@ -39,6 +39,17 @@ namespace UniversalDisplayLib.Materials
                         var copies = MaterialCopies(api, recipe, letters);
                         if (copies.Count > 0) { kept.AddRange(copies); changed = true; continue; }
                     }
+                    // a copy-from recipe whose cells get narrowed below: worked on as a copy, so the game's own recipe
+                    // (the one crafting uses) is never changed, whoever handed it over
+                    if (recipe.CopyAttributesFrom != null && UsesMaterials(recipe))
+                    {
+                        var work = recipe.Clone();
+                        work.Attributes = recipe.Attributes;
+                        SpreadCopiedMaterials(work);
+                        if (OnlyTheBlocksMaterials(api, work)) kept.Add(work);
+                        changed = true;
+                        continue;
+                    }
                     SpreadCopiedMaterials(recipe); keep = OnlyTheBlocksMaterials(api, recipe);
                 }
                 catch { /* the handbook must never break over this */ }
@@ -123,8 +134,7 @@ namespace UniversalDisplayLib.Materials
                 {
                     if (cell?.Id == null || !letters.TryGetValue(cell.Id, out string kind)) continue;
                     var item = new AssetLocation(materials.Get(kind, combo[kind], domain).Item);
-                    if (!WildcardUtil.Match(cell.Code, item, cell.AllowedVariants)) { fits = false; break; }
-                    cell.Code = item;
+                    if (!WildcardUtil.Match(cell.Code, item, cell.AllowedVariants) || !Narrow(api, cell, item)) { fits = false; break; }
                 }
                 if (fits) { Order.AddOrUpdate(copy, new System.Runtime.CompilerServices.StrongBox<int>(copies.Count)); copies.Add(copy); }
             }
@@ -143,10 +153,22 @@ namespace UniversalDisplayLib.Materials
             var types = BlockBehaviorMaterials.TypesOf(source.ResolvedItemStack.Attributes);
             // The output block's own mod's materials: one code can be a rod in one mod and a plate in another.
             string domain = recipe.Output?.ResolvedItemStack?.Collectible?.Code?.Domain;
+            var hints = HandbookHints(recipe);
 
             foreach (var cell in cells)
             {
                 if (cell?.Code == null) continue;
+                // the recipe says which material this cell shows (udHandbookMaterials)
+                if (hints != null && cell.Id != null && cell.MatchingType != EnumRecipeMatchType.Exact
+                    && hints.TryGetValue(cell.Id, out string hintKind) && types.TryGetValue(hintKind, out string hintCode))
+                {
+                    var named = FillWildcard(cell.Code, hintCode);
+                    if (named != null && WildcardUtil.Match(cell.Code, named, cell.AllowedVariants)) Narrow(api, cell, named);
+                    continue;
+                }
+                // A cell picked by tags alone (a hammer: "tags": ["tool-hammer"]) keeps the game's default code *:*,
+                // which matches every item - it is not a material's cell and stays as it is.
+                if (cell.Code.Path == "*") continue;
                 // A named wildcard (`"name": "wood"` on game:plank-*) is split by the game's recipe loader into one
                 // recipe per plank, each cell exact, so a recipe whose plank is another wood is left out here.
                 if (cell.MatchingType == EnumRecipeMatchType.Exact)
@@ -162,12 +184,82 @@ namespace UniversalDisplayLib.Materials
                     if (string.IsNullOrEmpty(item)) break;
                     var itemCode = new AssetLocation(item);
                     if (!WildcardUtil.Match(cell.Code, itemCode, cell.AllowedVariants)) return false;
-                    if (api?.World?.GetItem(itemCode) == null && api?.World?.GetBlock(itemCode) == null) break;
-                    cell.Code = itemCode;
+                    Narrow(api, cell, itemCode);   // an item that does not exist leaves the cell as it was
                     break;
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// Narrows a cell to one item. A wildcard cell (game:plank-*) is made an EXACT cell for that item - code, type,
+        /// match type, its stack - not just given the item's code: the slideshow (vsapi SlideshowGridRecipeTextComponent
+        /// ResolveIngredients) searches for every non-exact cell and throws "Attempted to resolve the recipe ingredient
+        /// wildcard ... but there are no such items/blocks!" when that search finds nothing, which it did for a wildcard
+        /// cell holding game:plank-pine (the cell was a stand recipe's tag-only hammer, narrowed to a plank
+        /// that is no hammer). Exact cells are not searched. False (cell untouched) when the item does not exist or does
+        /// not fit the cell's tags.
+        /// </summary>
+        private static bool Narrow(ICoreClientAPI api, CraftingRecipeIngredient cell, AssetLocation item)
+        {
+            if (cell.MatchingType == EnumRecipeMatchType.Exact) { cell.Code = item; return true; }
+            CollectibleObject found = cell.Type == EnumItemClass.Block
+                ? api?.World?.GetBlock(item) ?? (CollectibleObject)api?.World?.GetItem(item)
+                : api?.World?.GetItem(item) ?? (CollectibleObject)api?.World?.GetBlock(item);
+            if (found == null) return false;
+            // the item must still fit the cell's tags - narrowed to one that does not, the cell would show the wrong
+            // item, or (as a wildcard cell) find nothing at all
+            try { if (!cell.CheckTags(new ItemStack(found), found)) return false; }
+            catch { return false; }
+            // the cell's OWN stack first - if that cannot be set, the cell stays as it was (it cycles every item)
+            if (!SetOwnStack(cell, new ItemStack(found, Math.Max(1, cell.Quantity)))) return false;
+            cell.Code = item;
+            cell.Type = found.ItemClass;
+            cell.MatchingType = EnumRecipeMatchType.Exact;
+            cell.AllowedVariants = null;
+            cell.SkipVariants = null;
+            return true;
+        }
+
+        /// <summary>
+        /// The ingredient's own stack field. NOT the ResolvedItemStack setter: on a recipe's ingredient (and its clones)
+        /// that writes to the game's shared de-duplicated ingredient list (vsapi CraftingRecipeIngredient,
+        /// FastSearchRecipesByIngredient), i.e. into every recipe using the same ingredient - with "*:plank-*" the
+        /// handbook then showed the plank of the PREVIOUS page narrowed. A clone's own stack is the one its
+        /// getter returns.
+        /// </summary>
+        public static readonly System.Reflection.FieldInfo OwnStackField =
+            AccessTools.Field(typeof(CraftingRecipeIngredient), "resolvedItemStack");
+
+        public static bool SetOwnStack(CraftingRecipeIngredient cell, ItemStack stack)
+        {
+            if (OwnStackField == null || OwnStackField.FieldType != typeof(ItemStack)) return false;
+            try { OwnStackField.SetValue(cell, stack); return true; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// The recipe's handbook hint, attributes "udHandbookMaterials": {"P": "framewood"} - cell P shows the item of the
+        /// page's framewood: its code put into the cell's own wildcard ("*:plank-*" + veryaged -> game:plank-veryaged).
+        /// For a cell no material owns as its item (the drawer stand's planks: the frame wood's item is a support beam).
+        /// </summary>
+        private static System.Collections.Generic.Dictionary<string, string> HandbookHints(GridRecipe recipe)
+        {
+            var map = recipe?.Attributes?["udHandbookMaterials"];
+            if (map == null || !map.Exists) return null;
+            try { return map.AsObject<System.Collections.Generic.Dictionary<string, string>>(); }
+            catch { return null; }
+        }
+
+        /// <summary>The cell's code with its one path wildcard filled ("*:plank-*" + "veryaged" -> game:plank-veryaged).</summary>
+        private static AssetLocation FillWildcard(AssetLocation pattern, string code)
+        {
+            if (pattern == null || string.IsNullOrEmpty(code)) return null;
+            string path = pattern.Path;
+            int star = path.IndexOf('*');
+            if (star < 0 || path.IndexOf('*', star + 1) >= 0) return null;
+            string domain = pattern.Domain == "*" ? "game" : pattern.Domain;
+            return new AssetLocation(domain, path.Substring(0, star) + code + path.Substring(star + 1));
         }
 
         private static bool UsesMaterials(GridRecipe recipe) =>
@@ -232,15 +324,20 @@ namespace UniversalDisplayLib.Materials
         public static void Postfix(CollectibleObject __instance, ItemStack thisStack, ItemStack otherStack, ref bool __result)
         {
             if (__result || CreatedByPagePatch.Page != otherStack || __instance != otherStack?.Collectible) return;
-            if (thisStack?.Class != otherStack.Class || thisStack.Id != otherStack.Id) return;
-            if (__instance is Block block ? block.GetBehavior<BlockBehaviorMaterials>() == null
-                : !(__instance.CollectibleBehaviors?.Any(b => b is CollectibleBehaviorMaterials) ?? false)) return;
-            var required = BlockBehaviorMaterials.TypesOf(thisStack.Attributes);
-            var actual = BlockBehaviorMaterials.TypesOf(otherStack.Attributes);
-            if (required.Count == 0 || !required.All(t => actual.TryGetValue(t.Key, out var value) && value == t.Value)) return;
-            var remaining = thisStack.Attributes.Clone();
-            remaining.RemoveAttribute("types");
-            __result = remaining.IsSubSetOf(null, otherStack.Attributes);
+            // runs inside the game's Satisfies, which crafting uses everywhere: it must never throw
+            try
+            {
+                if (thisStack?.Class != otherStack.Class || thisStack.Id != otherStack.Id) return;
+                if (__instance is Block block ? block.GetBehavior<BlockBehaviorMaterials>() == null
+                    : !(__instance.CollectibleBehaviors?.Any(b => b is CollectibleBehaviorMaterials) ?? false)) return;
+                var required = BlockBehaviorMaterials.TypesOf(thisStack.Attributes);
+                var actual = BlockBehaviorMaterials.TypesOf(otherStack.Attributes);
+                if (required.Count == 0 || !required.All(t => actual.TryGetValue(t.Key, out var value) && value == t.Value)) return;
+                var remaining = thisStack.Attributes.Clone();
+                remaining.RemoveAttribute("types");
+                __result = remaining.IsSubSetOf(null, otherStack.Attributes);
+            }
+            catch { /* the game's own answer stands */ }
         }
     }
 }

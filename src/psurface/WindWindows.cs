@@ -272,22 +272,53 @@ namespace UniversalDisplayLib
         /// </summary>
         /// <param name="leavesCover">Leaves overhead count as cover - for rain and snow only, as the game has
         /// it.</param>
-        public bool ExposedToWeather(out BlockPos outside, bool leavesCover = false)
+        /// <param name="precipitation">Rain and snow: a window under cover (sky only further out - an overhang, a roof
+        /// edge, a block over the space outside) gets them only with the server's Covered Windows Get Rain And Snow
+        /// on. Wind, frost and storm grime reach it always.</param>
+        public bool ExposedToWeather(out BlockPos outside, bool leavesCover = false, bool precipitation = false)
         {
             outside = null;
             if (Api == null || Pos == null) return false;
             IBlockAccessor ba = Api.World.BlockAccessor;
+            bool underCover = !precipitation || ServerRules.CoveredWindowsWeather;
             foreach (BlockFacing face in BlockFacing.HORIZONTALS)
             {
                 BlockPos at = Pos.AddCopy(face);
-                Block there = ba.GetBlock(at, BlockLayersAccess.Solid);
-                if (there.Id != 0 && there.Replaceable < 6000 && ba.GetBlockEntity(at) is not BEAutoBoxesFiller) continue;
-                if (!OpenToSky(ba, at, leavesCover)) continue;
+                if (!Passable(ba, at)) continue;
+                if (!OpenToSky(ba, at, leavesCover) && !(underCover && SkyStraightOut(ba, at, face, leavesCover))) continue;
                 outside = at;
                 return true;
             }
             return false;
         }
+
+        /// <summary>Nothing solid in this space - air, plants, a display's invisible filler.</summary>
+        internal static bool Passable(IBlockAccessor ba, BlockPos at)
+        {
+            Block there = ba.GetBlock(at, BlockLayersAccess.Solid);
+            return there.Id == 0 || there.Replaceable >= 6000 || ba.GetBlockEntity(at) is BEAutoBoxesFiller;
+        }
+
+        /// <summary>
+        /// UNDER COVER: the space outside the window has something over it (an overhang, a roof edge, a decoration,
+        /// a chiselled block), but open sky is reached going straight out from the wall within CoverReach spaces,
+        /// nothing solid on the way. A window between two rooms looks into a room with a roof over it - still
+        /// indoors.
+        /// </summary>
+        internal static bool SkyStraightOut(IBlockAccessor ba, BlockPos at, BlockFacing outward, bool leavesCover = false)
+        {
+            var p = at.Copy();
+            for (int k = 1; k <= CoverReach; k++)
+            {
+                p.Add(outward);
+                if (!Passable(ba, p)) return false;
+                if (OpenToSky(ba, p, leavesCover)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>How deep a cover can be over the space outside a window (blocks out from the wall).</summary>
+        const int CoverReach = 3;
 
         /// <summary>
         /// Nothing but sky - or tree leaves - above <paramref name="at"/>. The game's rain map stops at leaves, so a

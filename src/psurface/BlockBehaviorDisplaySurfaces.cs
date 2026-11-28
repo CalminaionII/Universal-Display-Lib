@@ -185,6 +185,16 @@ namespace UniversalDisplayLib
                 DisplaySurface surface = DisplaySurface.TryParse(element, api.Logger);
                 if (surface == null) continue;
 
+                // a turned marker: a tilted surface (a sloped shelf, a lectern, one on a wall) - placed level, then
+                // turned by its rest pose (MovingSurfaces.cs)
+                if (element.RotationX != 0 || element.RotationY != 0 || element.RotationZ != 0)
+                {
+                    Reach.PaneBoxes.SurfacePlace(new[] { element }, out float[] from, out float[] to, out float[] restPose);
+                    surface.VoxelPosition = new Vec3f(from[0], from[1], from[2]);
+                    surface.VoxelEnd = new Vec3f(to[0], to[1], to[2]);
+                    surface.RestPose = restPose;
+                }
+
                 surfaces.Add(surface);
                 boxes.AddRange(surface.BuildGridBoxes(maxXDivisions, maxZDivisions, steps));
             }
@@ -199,10 +209,14 @@ namespace UniversalDisplayLib
             GridBoxes = boxes.ToArray();
             SurfaceElementNames = Surfaces.Select(s => s.ElementName).ToArray();
             HasMovingSurfaces = Surfaces.Any(s => s.IsMoving);
+            HasPosedSurfaces = Surfaces.Any(s => s.IsPosed);
         }
 
         /// <summary>Whether any surface sits in a moving part (a drawer) - MovingSurfaces.cs.</summary>
         public bool HasMovingSurfaces { get; private set; }
+
+        /// <summary>Whether any surface moves or is tilted in the shape - its pads and boxes go through a pose.</summary>
+        public bool HasPosedSurfaces { get; private set; }
 
         /// <summary>
         /// The psurfaces below the top level. Each is placed through the elements it sits in; one that a pane's open
@@ -225,15 +239,13 @@ namespace UniversalDisplayLib
                 DisplaySurface surface = DisplaySurface.TryParse(child, api.Logger);
                 if (surface == null) continue;
                 ShapeElement[] chain = path.Append(child).ToArray();
-                if (!Reach.PaneBoxes.NestedSurface(shape, chain, animOpen, out float[] from, out float[] to, out int pane, out float[] openPose))
-                {
-                    api.Logger.Warning("[UniversalDisplayLib] psurface '{0}' in {1} sits in a turned part; surfaces must be level at rest. Skipped.", child.Name, block.Code);
+                if (!Reach.PaneBoxes.NestedSurface(shape, chain, animOpen, out float[] from, out float[] to, out int pane, out float[] openPose, out float[] restPose))
                     continue;
-                }
                 surface.VoxelPosition = new Vec3f(from[0], from[1], from[2]);
                 surface.VoxelEnd = new Vec3f(to[0], to[1], to[2]);
                 surface.MovingPane = pane;
                 surface.OpenPose = openPose;
+                surface.RestPose = restPose;
                 surface.ParentNames = path.Select(e => e.Name ?? "").ToArray();
                 surfaces.Add(surface);
                 boxes.AddRange(surface.BuildGridBoxes(maxXDivisions, maxZDivisions, steps));

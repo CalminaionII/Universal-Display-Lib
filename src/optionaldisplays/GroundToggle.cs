@@ -49,6 +49,8 @@ namespace UniversalDisplayLib.OptionalDisplays
             [ProtoMember(4)] public double HitX;
             [ProtoMember(5)] public double HitY;
             [ProtoMember(6)] public double HitZ;
+            /// <summary>The face aimed at, BlockFacing.Index + 1 (0 = the top, as before the wall pile).</summary>
+            [ProtoMember(7)] public int FacePlusOne;
         }
 
         /// <summary>Both sides, in Start: the channel and its messages.</summary>
@@ -79,7 +81,8 @@ namespace UniversalDisplayLib.OptionalDisplays
             if (player.Entity == null) return;
             var pos = new BlockPos(p.X, p.Y, p.Z, player.Entity.Pos.Dimension);
             if (player.Entity.Pos.XYZ.DistanceTo(new Vec3d(p.X + 0.5, p.Y + 0.5, p.Z + 0.5)) > 8) return;
-            var sel = new BlockSelection { Position = pos, Face = BlockFacing.UP, HitPosition = new Vec3d(p.HitX, p.HitY, p.HitZ) };
+            BlockFacing face = p.FacePlusOne > 0 && p.FacePlusOne <= BlockFacing.ALLFACES.Length ? BlockFacing.ALLFACES[p.FacePlusOne - 1] : BlockFacing.UP;
+            var sel = new BlockSelection { Position = pos, Face = face, HitPosition = new Vec3d(p.HitX, p.HitY, p.HitZ) };
             GroundStorageHook.Place(world, player, player.InventoryManager?.ActiveHotbarSlot, sel, anyDisplayable: true);
         }
 
@@ -87,7 +90,7 @@ namespace UniversalDisplayLib.OptionalDisplays
         {
             ClientOn = false;
             clientChannel = capi.Network.GetChannel(Channel);
-            capi.Input.RegisterHotKey(HotKeyCode, Lang.Get("universaldisplaylib:displayplacement-hotkey-place"), GlKeys.G, HotkeyType.CharacterControls);
+            RegisterHotKey(capi);
             capi.Input.SetHotKeyHandler(HotKeyCode, _ =>
             {
                 ClientOn = !ClientOn;
@@ -114,10 +117,21 @@ namespace UniversalDisplayLib.OptionalDisplays
                 clientChannel?.SendPacket(new PlaceAtPacket
                 {
                     X = aimed.Position.X, Y = aimed.Position.Y, Z = aimed.Position.Z,
-                    HitX = aimed.HitPosition.X, HitY = aimed.HitPosition.Y, HitZ = aimed.HitPosition.Z
+                    HitX = aimed.HitPosition.X, HitY = aimed.HitPosition.Y, HitZ = aimed.HitPosition.Z,
+                    FacePlusOne = aimed.Face == null ? 0 : aimed.Face.Index + 1
                 });
                 e.Handled = true;
             };
+        }
+
+        /// <summary>
+        /// The place key's Controls entry. The lib's own mod system registers it after its other keys so they sit together
+        /// in Controls; registered here only if that did not happen.
+        /// </summary>
+        public static void RegisterHotKey(ICoreClientAPI capi)
+        {
+            if (capi.Input.GetHotKeyByCode(HotKeyCode) != null) return;
+            capi.Input.RegisterHotKey(HotKeyCode, Lang.Get("universaldisplaylib:displayplacement-hotkey-place"), GlKeys.G, HotkeyType.CharacterControls);
         }
 
         /// <summary>Is ground placement on for this player, on this side?</summary>

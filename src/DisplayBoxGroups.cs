@@ -66,6 +66,13 @@ namespace UniversalDisplayLib
         public bool BoxStaysShut { get; set; }
 
         /// <summary>
+        /// The surfaces on this pane's moving part (psurface markers inside it) take items with the pane SHUT as well
+        /// as open - a window leaf's glass, a cabinet door. Shut, they sit where the shape has them; open, where the
+        /// open animation ends. False (the default): as a drawer - usable only while open, shut away while shut.
+        /// </summary>
+        public bool SurfacesUsableShut { get; set; }
+
+        /// <summary>
         /// The pieces of this pane (element names; everything inside them counts too) that get the outline and the
         /// click - a drawer's front and handle. Each name is its own box (two handles: name both). Its other pieces (a
         /// drawer's sides, back and floor) stay solid and stop aiming through, with no outline and no click. Unset: the

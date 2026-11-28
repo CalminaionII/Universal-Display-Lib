@@ -141,6 +141,9 @@ namespace UniversalDisplayLib
         /// <summary>Whether opening a display block keeps a room sealed. See ServerRules.</summary>
         public bool RoomSafeOpening;
 
+        /// <summary>Whether windows under cover get rain and snow. See ServerRules.</summary>
+        public bool CoveredWindowsWeather;
+
         /// <summary>See ServerRules.PrecisePlacementOn - receiving this rebuilds the grid.</summary>
         public bool PrecisePlacement;
 
@@ -167,12 +170,18 @@ namespace UniversalDisplayLib
         public static bool? AllowOverlap;
         public static bool? RoomSafe;
         public static bool? Precise;
+        public static bool? CoveredWeather;
 
         public static bool ItemOverlapAllowed =>
             AllowOverlap ?? (UniversalDisplayLibConfig.Current?.AllowItemOverlap ?? false);
 
         public static bool RoomSafeOpening =>
             RoomSafe ?? (UniversalDisplayLibConfig.Current?.RoomSafeOpening ?? false);
+
+        /// <summary>Windows under cover (an overhang, a block over the space outside) get rain drops, snow and the
+        /// rain sound too - BEUniversalDisplay.ExposedToWeather. Wind, frost and grime reach them either way.</summary>
+        public static bool CoveredWindowsWeather =>
+            CoveredWeather ?? (UniversalDisplayLibConfig.Current?.CoveredWindowsWeather ?? false);
 
         /// <summary>
         /// Half-voxel placement spots. UNLIKE the other two this cannot simply be read at the moment it matters: the
@@ -188,6 +197,7 @@ namespace UniversalDisplayLib
             AllowOverlap = null;
             RoomSafe = null;
             Precise = null;
+            CoveredWeather = null;
         }
     }
 
@@ -407,10 +417,26 @@ namespace UniversalDisplayLib
             player ??= (api as ICoreClientAPI)?.World.Player;
             if (HasPending(api, player)) return For(api, player);
             if (player?.Entity?.Pos == null || display?.Pos == null || surface == null) return 0;
+            float host = display.MeshAngleRad * GameMath.RAD2DEG + (display.Block?.Shape?.rotateY ?? 0f);
+            // A surface on a WALL (a carved wall of a chiselled block, a pile's wall, anything turned to look sideways):
+            // the player stands in front of it, so facing them is no use - every wall starts its items the same way
+            // up, shown at 0 (a book's spine down), wherever the player stands. A surface on a CEILING (a carved
+            // ceiling, a pile's ceiling) is a floor turned upside down, so seen from below a turn goes the other way:
+            // 180 - the angle that would face the player on a floor.
+            if (surface.IsPosed)
+            {
+                float own = display.SurfaceFacingDeg(surface);
+                var (axis, sign) = display.OutwardOf(surface);
+                if (axis != 1) return Normalise((int)Math.Round(-own));
+                if (sign < 0)
+                {
+                    double world = Math.Round(Math.Atan2(player.Entity.Pos.X - display.Pos.X - .5,
+                        player.Entity.Pos.Z - display.Pos.Z - .5) * 180 / Math.PI / 90) * 90;
+                    return Normalise((int)Math.Round(180 - (world - host) - own));
+                }
+            }
             return FacingPlayer(player.Entity.Pos.X - display.Pos.X - .5,
-                player.Entity.Pos.Z - display.Pos.Z - .5,
-                display.MeshAngleRad * GameMath.RAD2DEG + (display.Block?.Shape?.rotateY ?? 0f),
-                display.SurfaceFacingDeg(surface));
+                player.Entity.Pos.Z - display.Pos.Z - .5, host, display.SurfaceFacingDeg(surface));
         }
     }
 
@@ -436,6 +462,54 @@ namespace UniversalDisplayLib
         public const string TurnHotKey = "universaldisplaylib-turn";
         /// <summary>Held with the Turn key: cycles what the wheel adjusts (AdjustMode). Default R.</summary>
         public const string AdjustModeHotKey = "universaldisplaylib-adjustmode";
+
+        /// <summary>
+        /// Each adjustment's OWN key, held + wheel, whatever the cycle is on - so turning and resizing are two different
+        /// keys again, with no switching between them. The adjust key + its cycle stays for those who like one key.
+        /// </summary>
+        public const string RotateHotKey = "universaldisplaylib-rotate";
+        public const string HeightHotKey = "universaldisplaylib-height";
+        public const string SizeHotKey = "universaldisplaylib-size";
+        public const string TiltForwardHotKey = "universaldisplaylib-tiltforward";
+        public const string TiltSidewaysHotKey = "universaldisplaylib-tiltsideways";
+
+        /// <summary>Held with the Turn key: cycles what the wheel adjusts BACKWARDS. Default Shift + R.</summary>
+        public const string AdjustModeBackHotKey = "universaldisplaylib-adjustmodeback";
+
+        /// <summary>
+        /// What the wheel adjusts right now: the adjust key held = the cycle's mode (so its cycle keys, Shift + R
+        /// included, always show and change that); otherwise an adjustment's own key; null when none is held.
+        /// </summary>
+        public static AdjustMode? HeldAdjust(ICoreClientAPI capi)
+        {
+            // several held (one bound to Shift, another to Shift + A): the binding with the most keys wins, so a
+            // combination is never taken over by its own modifier. A tie goes to the adjust key (its cycle keys, Shift + R
+            // included, then show and change that).
+            AdjustMode? best = null;
+            int bestKeys = 0;
+            if (HotKeyHeld(capi, TurnHotKey)) { best = Mode; bestKeys = KeysIn(capi, TurnHotKey); }
+            foreach (var (code, mode) in OwnAdjustKeys)
+            {
+                if (!HotKeyHeld(capi, code)) continue;
+                int keys = KeysIn(capi, code);
+                if (keys > bestKeys) { best = mode; bestKeys = keys; }
+            }
+            return best;
+        }
+
+        static readonly (string code, AdjustMode mode)[] OwnAdjustKeys =
+        {
+            (RotateHotKey, AdjustMode.Turn), (SizeHotKey, AdjustMode.Size), (HeightHotKey, AdjustMode.Height),
+            (TiltForwardHotKey, AdjustMode.TiltForward), (TiltSidewaysHotKey, AdjustMode.TiltSideways)
+        };
+
+        /// <summary>How many keys a Controls entry's binding needs held (its key, a second key, each modifier).</summary>
+        static int KeysIn(ICoreClientAPI capi, string code)
+        {
+            KeyCombination map = capi?.Input?.GetHotKeyByCode(code)?.CurrentMapping;
+            if (map == null) return 0;
+            return 1 + (map.SecondKeyCode != null ? 1 : 0) + (map.Ctrl ? 1 : 0) + (map.Alt ? 1 : 0) + (map.Shift ? 1 : 0);
+        }
 
         /// <summary>What Sprint (the Turn key) + wheel adjusts. Starts on Turn; kept for the session.</summary>
         public enum AdjustMode { Turn, TiltForward, TiltSideways, Height, Size }
@@ -481,9 +555,10 @@ namespace UniversalDisplayLib
             // the adjust-mode key cycles it). Each mode is split the same way by what is under the crosshair: a pad
             // adjusts the item you are ABOUT to place, an item already there THAT one. Reads as one gesture, and
             // neither can be reached while pointing at the other.
-            if (!HotKeyHeld(capi, TurnHotKey)) return;
+            AdjustMode? held = HeldAdjust(capi);
+            if (held == null) return;
             bool up = args.delta > 0;
-            bool handled = Mode switch
+            bool handled = held.Value switch
             {
                 AdjustMode.TiltForward => TryWheelTilt(capi, up, false),
                 AdjustMode.TiltSideways => TryWheelTilt(capi, up, true),
@@ -597,9 +672,9 @@ namespace UniversalDisplayLib
 
             var c = UniversalDisplayLibConfig.Current;
             api.Logger.Notification(
-                "[UniversalDisplayLib] {0}: settings reloaded{1}. Server rules now: HeightLimitVoxels={2} PrecisePlacement={3} AllowItemOverlap={4} RoomSafeOpening={5} Size={6}-{7}%",
+                "[UniversalDisplayLib] {0}: settings reloaded{1}. Server rules now: HeightLimitVoxels={2} PrecisePlacement={3} AllowItemOverlap={4} RoomSafeOpening={5} Size={6}-{7}% CoveredWindowsWeather={8}",
                 api.Side, savedBy == null ? "" : " (saved by " + savedBy + ")",
-                c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent);
+                c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent, c.CoveredWindowsWeather);
         }
 
         public override void Start(ICoreAPI api)
@@ -692,10 +767,10 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>The server rules last pushed to players (server side); null before the first.</summary>
-        private static (float, bool, bool, bool, int, int)? lastServerRules;
+        private static (float, bool, bool, bool, int, int, bool)? lastServerRules;
 
-        private static (float, bool, bool, bool, int, int) RulesOf(UniversalDisplayLibConfig c)
-            => (c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent);
+        private static (float, bool, bool, bool, int, int, bool) RulesOf(UniversalDisplayLibConfig c)
+            => (c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent, c.CoveredWindowsWeather);
 
         /// <summary>
         /// Take the server's rules into the shared statics. The client does this when told; the server does it on a
@@ -707,6 +782,7 @@ namespace UniversalDisplayLib
             ServerRules.AllowOverlap = packet.AllowItemOverlap;
             ServerRules.RoomSafe = packet.RoomSafeOpening;
             ServerRules.Precise = packet.PrecisePlacement;
+            ServerRules.CoveredWeather = packet.CoveredWindowsWeather;
             // 0 = an older lib that does not send them: keep this side's own
             PlacementScale.ServerMinPercent = packet.SizeMinPercent > 0 ? Math.Clamp(packet.SizeMinPercent, 10, 100) : null;
             PlacementScale.ServerMaxPercent = packet.SizeMaxPercent > 0 ? Math.Clamp(packet.SizeMaxPercent, 100, 400) : null;
@@ -723,6 +799,7 @@ namespace UniversalDisplayLib
             AllowItemOverlap = UniversalDisplayLibConfig.Current?.AllowItemOverlap ?? false,
             RoomSafeOpening = UniversalDisplayLibConfig.Current?.RoomSafeOpening ?? false,
             PrecisePlacement = UniversalDisplayLibConfig.Current?.PrecisePlacement ?? true,
+            CoveredWindowsWeather = UniversalDisplayLibConfig.Current?.CoveredWindowsWeather ?? false,
             SizeMinPercent = Math.Clamp(UniversalDisplayLibConfig.Current?.SizeMinPercent ?? 25, 10, 100),
             SizeMaxPercent = Math.Clamp(UniversalDisplayLibConfig.Current?.SizeMaxPercent ?? 200, 100, 400),
         };
@@ -862,28 +939,58 @@ namespace UniversalDisplayLib
         {
             // The wheel's two modifiers, remappable in Controls . No handler: they only matter while the wheel turns
             // (OnMouseWheel -> HotKeyHeld), and pressing one alone must still sprint / sneak as normal.
+            // CONTROLS ORDER (the game lists a category's keys in the order they are registered): the adjust key and its
+            // cycle, then each adjustment's own key, then the other keys (stack snapping, the outline, display placement)
             api.Input.RegisterHotKey(TurnHotKey, Lang.Get("universaldisplaylib:hotkey-turn"), GlKeys.ControlLeft, HotkeyType.CharacterControls);
-            StackSnap.StartClient(api);
             // CYCLE THE ADJUST MODE: this key pressed while the Turn key is held (Sprint + R by default). Pressed alone
             // it is not ours - the handler lets it through.
             api.Input.RegisterHotKey(AdjustModeHotKey, Lang.Get("universaldisplaylib:hotkey-adjustmode"), GlKeys.R, HotkeyType.CharacterControls);
             api.Input.SetHotKeyHandler(AdjustModeHotKey, _ =>
             {
                 if (!HotKeyHeld(api, TurnHotKey)) return false;
+                // the backwards key held (Shift + R) is its own handler's
+                if (HotKeyHeld(api, AdjustModeBackHotKey)) return false;
                 Mode = (AdjustMode)(((int)Mode + 1) % ModeLangKeys.Length);
                 modeHud?.Update();   // the label under the crosshair changes at once
                 return true;
             });
+            // AND BACKWARDS (Shift + R by default), next to the forwards key in Controls. The forwards handler steps aside
+            // while this binding is held, so the order does not matter for Shift + R.
+            api.Input.RegisterHotKey(AdjustModeBackHotKey, Lang.Get("universaldisplaylib:hotkey-adjustmodeback"), GlKeys.R,
+                HotkeyType.CharacterControls, false, false, true);
+            api.Input.SetHotKeyHandler(AdjustModeBackHotKey, _ =>
+            {
+                if (!HotKeyHeld(api, TurnHotKey)) return false;
+                Mode = (AdjustMode)(((int)Mode + ModeLangKeys.Length - 1) % ModeLangKeys.Length);
+                modeHud?.Update();
+                return true;
+            });
 
-            // THE MODE BY THE CROSSHAIR while the adjust key is held over something the wheel would adjust
+            // EACH ADJUSTMENT'S OWN KEY (held + wheel). No handlers: like the adjust key they only matter while the wheel
+            // turns, and pressed alone they do what they always did (Shift sneaks). Height and size on the keys they had
+            // before the cycle; turning and the tilts on keys that were free (L, Y, Z).
+            api.Input.RegisterHotKey(RotateHotKey, Lang.Get("universaldisplaylib:hotkey-rotate"), GlKeys.L, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey(HeightHotKey, Lang.Get("universaldisplaylib:hotkey-height"), GlKeys.ShiftLeft, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey(SizeHotKey, Lang.Get("universaldisplaylib:hotkey-size"), GlKeys.AltLeft, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey(TiltForwardHotKey, Lang.Get("universaldisplaylib:hotkey-tiltforward"), GlKeys.Y, HotkeyType.CharacterControls);
+            api.Input.RegisterHotKey(TiltSidewaysHotKey, Lang.Get("universaldisplaylib:hotkey-tiltsideways"), GlKeys.Z, HotkeyType.CharacterControls);
+
+            // the other keys, after the adjust ones
+            StackSnap.StartClient(api);
+
+            // THE MODE BY THE CROSSHAIR while an adjust key is held over something the wheel would adjust
             // (AdjustModeHud)
-            modeHud = new AdjustModeHud(api, () => HotKeyHeld(api, TurnHotKey) && AdjustTargetUnderAim(api));
+            modeHud = new AdjustModeHud(api, () => HeldAdjust(api) != null && AdjustTargetUnderAim(api));
             modeHudTick = api.Event.RegisterGameTickListener(_ => modeHud?.Update(), 50);
 
             // Client-only: guards an IndexOutOfRange crash inside vanilla's own
             // BlockBehaviorDisplay.placingItemsPreview, which our three-surface blocks make reachable. See
             // VanillaDisplayBoundsPatch for the mechanism.
             VanillaDisplayBoundsPatch.Apply(api);
+
+            // Client-only, kept for the whole run: an empty entry in vanilla's clutter mesh cache crashed leaving a
+            // world (ShapeCacheExitGuard)
+            ShapeCacheExitGuard.Apply(api);
 
             // Item boxes from what is visible, not from see-through sheet
             VisibleExtent.Start(api);
@@ -894,7 +1001,7 @@ namespace UniversalDisplayLib
             // Show the footprint outline on demand, whatever PlacementBox is set to. For lining something up precisely
             // without going to the config and back — the setting is the preference, this is "show me while I do this",
             // so it is not persisted and returns to the configured behaviour next session.
-            api.Input.RegisterHotKey("windowdisplaybox", "Window Display: show placement outline",
+            api.Input.RegisterHotKey("windowdisplaybox", Lang.Get("universaldisplaylib:hotkey-outline"),
                 GlKeys.B, HotkeyType.CharacterControls);
             api.Input.SetHotKeyHandler("windowdisplaybox", _ =>
             {
@@ -907,6 +1014,9 @@ namespace UniversalDisplayLib
                         : "universaldisplaylib:placement-box-off"));
                 return true;
             });
+            // display placement (Ground / Chiseled Block Display) last, when either is installed - its handler is set by
+            // OptionalDisplays.GroundToggle, which runs after this mod system
+            if (OptionalDisplays.DisplayFeatures.Any(api)) OptionalDisplays.GroundToggle.RegisterHotKey(api);
 
             // Sprint + mouse wheel — the ONLY way to turn an item, held or placed, since the R key went. Free rotation
             // is why: 24 presses to get round at the default 15°, against one gesture that also goes both ways.
@@ -1124,13 +1234,8 @@ namespace UniversalDisplayLib
 
             ClientChannel?.SendPacket(new PlacementRotationPacket { Deg = PlacementRotation.Local, Pending = true });
 
-            // Say it in words ONLY when the ghost is switched off, because then nothing else shows the angle and the
-            // gesture is completely invisible.
-            if (UniversalDisplayLibConfig.Current?.PlacementGhost != true)
-            {
-                api?.TriggerIngameError(api, "windowdisplayrotate",
-                    Lang.Get("universaldisplaylib:placement-rotation", PlacementRotation.Local));
-            }
+            // The angle in words every notch, as size and tilt say theirs
+            SayAdjust(api, "windowdisplayrotate", "universaldisplaylib:placement-rotation", PlacementRotation.Local);
         }
 
         /// <summary>
@@ -1259,6 +1364,19 @@ namespace UniversalDisplayLib
         /// Steps the pending height nudge and tells the server, for the same reason <see cref="RotatePlacement"/> does
         /// — the server places from what it was last told, and the placement interaction carries no room for the value.
         /// </summary>
+        /// <summary>
+        /// The adjust value by the crosshair (the game's short message line). Skipped when the text cannot be looked up
+        /// (no language loaded - the test programs' stand-in game).
+        /// </summary>
+        private static void SayAdjust(ICoreClientAPI api, string code, string langKey, params object[] args)
+        {
+            if (api == null) return;
+            string text;
+            try { text = Lang.Get(langKey, args); }
+            catch (Exception) { return; }
+            api.TriggerIngameError(api, code, text);
+        }
+
         private static void AdjustPlacementHeight(ICoreClientAPI api, int direction)
         {
             PlacementHeight.Local = PlacementHeight.Clamp(
@@ -1266,13 +1384,8 @@ namespace UniversalDisplayLib
 
             ClientChannel?.SendPacket(new PlacementHeightPacket { Voxels = PlacementHeight.Local });
 
-            // Said in words only when the ghost is off, matching the rotation rule: with the ghost on you can see the
-            // item move, and with it off nothing else shows the nudge at all.
-            if (UniversalDisplayLibConfig.Current?.PlacementGhost != true)
-            {
-                api?.TriggerIngameError(api, "windowdisplayheight",
-                    Lang.Get("universaldisplaylib:placement-height", PlacementHeight.Local));
-            }
+            // The nudge in words every notch, as size and tilt say theirs
+            SayAdjust(api, "windowdisplayheight", "universaldisplaylib:placement-height", PlacementHeight.Local);
         }
 
         /// <summary>
