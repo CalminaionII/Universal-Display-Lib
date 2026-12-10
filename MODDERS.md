@@ -13,7 +13,7 @@ Give your own blocks display surfaces, let the lib work out every box from your 
 Add it to your `modinfo.json`, because your blocks use its block and block entity classes:
 
 ```json
-"dependencies": { "universaldisplaylib": "1.2.3" }
+"dependencies": { "universaldisplaylib": "1.8.0" }
 ```
 
 **2.** **Mark a surface in your shape**
@@ -150,6 +150,7 @@ Everything not listed here is an ordinary block setting and works as it does on 
 | **Weather - all optional (1.5.0 and later)** |  |
 | `allowSnowCover` | True: the block takes the game's own snow layer on top. Display blocks refuse it by default, because it sat on top of shutters like a ledge. |
 | `boardSnow` | True: a block with no glass in its shape takes snow on its boards even though nothing on it opens - the plank Vanilla Style Pane does this. A glassless block that opens, like a shutter, gets it without asking. |
+| `wallWindow` | True: the block counts as a window in the wall for spoiling, even though nothing on it opens - food on it keeps like food in the room on its inside, a little faster in sun. For fixed glass, such as Window Display's pane displays (1.8.0 and later). |
 | **Swapping and drops - all optional** |  |
 | `wrenchSwapTo` | Sprint + right-click with a wrench turns the block into this one, in place, keeping its facing - only while it is empty and every pane is shut. `{state}` (or any of your variant groups) is filled from the current block. **Write the domain** - `yourmod:...` - or it looks for the block in `game:`. For a ring of more than two, point each block at the next one. A list is a fallback list (the first that exists is used), not a cycle. |
 | `dropsAs` | What the block drops when broken - for a block that should only ever drop its closed or plain version. Domain included, as for `wrenchSwapTo`; `{state}` works here too. |
@@ -175,6 +176,8 @@ Each entry in `frameBoxGroups`:
 | `needsOpen` | Another pane's number: this pane only works while that one is open - a lid that comes off once its drawer is out. While that pane is shut this one has no outline and no click, and shutting that pane shuts this one first (1.6.0 and later). |
 | `coversSurfaces` | Surface numbers this pane closes off while it is shut - a lid: nothing is placed in or taken out until it is open (1.6.0 and later). |
 | `surfacesUsableShut` | True: the surfaces inside this pane's moving part take items while it is shut as well as open - a door, a window leaf. Shut, they sit where the shape has them; open, where the open animation ends. Left out: as a drawer, usable only while open (1.7.0 and later). |
+| `latchable` | True: players can latch this pane shut with Sprint + right-click, as they can a window - for a lid or door with `sealsRoom` false, such as a display case. Only the player who latched it (or creative, admins and the claim's builders) can undo it. Panes with `sealsRoom` true can always be latched (1.8.0 and later). |
+| `shutPerishFactor` | How fast food spoils while this pane shuts it away, from 0 to 1: 1 = as on an open shelf (an open bin you push in), 0.5 = half (the default - a drawer, a box with a lid, a case lid). Only items on surfaces this pane shuts away count: a drawer's own surface, or the surfaces named in `coversSurfaces` (1.8.0 and later). |
 
 ### Display Surfaces
 
@@ -224,6 +227,10 @@ drawer's element in your shape, and the drawer carries its items as it slides (1
   the front's name, and labels such as "Pull out" / "Push in".
 - A drawer can have a lid: a second pane with `needsOpen` set to the drawer's pane and `coversSurfaces` set to the
   drawer's surface.
+- **Food keeps longer only while it is shut away (1.8.0 and later).** Food in a shut drawer, or under a shut lid that
+  names its surface in `coversSurfaces`, spoils at half the rate (or the pane's `shutPerishFactor`); food on the open
+  shelves round it spoils as on any shelf. A bin that is open at the top should say `"shutPerishFactor": 1`. A block
+  whose doors name nothing they shut away keeps the old rule: everything on it at half while the room is closed.
 - Wooden Display Shelves' "Wooden Display Stand with Drawers" is a complete example.
 
 ### Levitating Displays
@@ -407,6 +414,39 @@ One block in every wood, glass, metal or anything else - the lib's own materials
 - **Items can have materials too (1.2.2 and later)** - the same `UDMaterials` behaviour on an item makes one item that comes in every material, drawn in it in the hand, on shelves and in ground piles. Window Display's glass pane is one: `"slots": { "glass": { "glass": "pane" } }`, `"name"` a lang key with `{0}` = the material's name, plus `creative` / `compactHandbook` as on blocks.
 
 - **Handbook pages grouped in JSON** - any block or item, with or without materials: `"attributes": { "handbookGroup": { "by": "types/wood", "title": "yourmod:chair-group", "names": "game:material-{0}" } }` gives one page per wood. `by` is the stack attribute that picks the page (left out: one page for all), `title` a lang key with `{0}`, `names` turns a value into its name.
+
+### Keeping Blocks Off Displays
+
+Some blocks cannot be placed on a display: working blocks the lib does not rebuild (forge, bellows, mechanical power,
+beehives, troughs, teleporters), doors, fences and gates, and display or storage furniture (shelves, display cases,
+bookshelves, racks and every block with display surfaces). Held at a display, they show no ghost and are placed as a
+block as normal. Anything already on a display stays and can be taken off (1.8.0 and later).
+
+**One block or item** - the attribute `displayBlocked`: `true` keeps it off displays, `false` lets a listed block on
+again. It wins over everything else:
+
+```json
+[
+  { "op": "addmerge", "path": "/attributes", "file": "yourmod:blocktypes/workbench.json",
+    "value": { "displayBlocked": true } }
+]
+```
+
+**A whole mod, or codes with wildcards** - the lib's list `universaldisplaylib:config/displayblocklist.json` has three
+lists: `blockedMods` (mod ids), `blocked` (codes) and `letThrough` (codes kept on whatever else says). Add to it with
+a patch, so nothing needs a lib update:
+
+```json
+[
+  { "op": "add", "path": "/blockedMods/-", "value": "somemod",
+    "file": "universaldisplaylib:config/displayblocklist.json", "dependsOn": [ { "modid": "somemod" } ] },
+  { "op": "add", "path": "/letThrough/-", "value": "somemod:cask-*",
+    "file": "universaldisplaylib:config/displayblocklist.json", "dependsOn": [ { "modid": "somemod" } ] }
+]
+```
+
+- The order: `displayBlocked` on the item, then `letThrough`, then `blockedMods` / `blocked`, then the lib's own list.
+- The client log says what was read: "Display block list: 2 mod(s), 0 code(s) blocked, 5 let through".
 
 ### For Code Mods
 

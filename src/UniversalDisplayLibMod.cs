@@ -677,6 +677,13 @@ namespace UniversalDisplayLib
                 c.HeightLimitVoxels, c.PrecisePlacement, c.AllowItemOverlap, c.RoomSafeOpening, c.SizeMinPercent, c.SizeMaxPercent, c.CoveredWindowsWeather);
         }
 
+        /// <summary>The display block list's JSON is read once every mod's patches to it are in.</summary>
+        public override void AssetsFinalize(ICoreAPI api)
+        {
+            base.AssetsFinalize(api);
+            DisplayBlockList.Load(api);
+        }
+
         public override void Start(ICoreAPI api)
         {
             base.Start(api);

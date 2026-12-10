@@ -539,18 +539,116 @@ namespace UniversalDisplayLib
                 return here > 0f && EmbeddedOpenSpace() != null ? InsideRoomRate() / here : 1f;
             }
 
-            // Vanilla's room rate as it is, the same as a vanilla shelf; only a shut display with doors keeps food
-            // longer.
+            // Vanilla's room rate as it is, the same as a vanilla shelf; only food shut away behind a display's own
+            // doors keeps longer.
             if (!HasOpeningPanes) return 1f;
 
+            // doors that name nothing they shut away (other mods' content): the whole display, as it always was -
+            // only in a closed room
+            if (!HasShutAwaySurfaces) return RoomOpenForDoors() ? 1.0f : ShutAwayPerishFactor;
+
+            // per item: food on a surface shut away right now (a shut drawer, under a shut lid) keeps longer, whatever
+            // the room does - the lid / drawer is its own seal; the room's own rate (vanilla) still rises when it is
+            // opened. Food on the open shelves and tops spoils as on a vanilla shelf. No stack (the block info line) =
+            // the open shelves.
+            if (stack == null) return 1.0f;
+            return StackShutAwayFactor(stack);
+        }
+
+        /// <summary>What a display's shut doors / lid / drawers multiply their food's perish speed by, unless the pane
+        /// says otherwise (frameBoxGroups shutPerishFactor).</summary>
+        private const float ShutAwayPerishFactor = 0.5f;
+
+        /// <summary>The factor pane <paramref name="pane"/> gives food it shuts away: its shutPerishFactor, else the
+        /// default.</summary>
+        private static float PaneShutFactor(FrameBoxGroup[] groups, int pane) =>
+            pane >= 0 && pane < groups.Length
+                ? GameMath.Clamp(groups[pane].ShutPerishFactor ?? ShutAwayPerishFactor, 0f, 1f)
+                : ShutAwayPerishFactor;
+
+        /// <summary>
+        /// The perish factor of food on this surface right now: 1 unless a shut pane shuts it away (its drawer, or a
+        /// lid naming it in coversSurfaces) - then that pane's factor, the lowest if more than one.
+        /// </summary>
+        private float SurfaceShutFactor(DisplaySurface s)
+        {
+            FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups;
+            if (s == null || groups == null) return 1f;
+            float f = 1f;
+            if (s.IsMoving && !PaneOpen(s.MovingPane) && !SurfacesUsableShut(s.MovingPane))
+                f = Math.Min(f, PaneShutFactor(groups, s.MovingPane));
+            for (int g = 0; g < groups.Length; g++)
+                if (groups[g].CoversSurfaces is { Length: > 0 } covers && Array.IndexOf(covers, s.Index) >= 0 && !PaneOpen(g))
+                    f = Math.Min(f, PaneShutFactor(groups, g));
+            return f;
+        }
+
+        /// <summary>The room counts as open for a display's doors: it has exits (an open window / door), or one of
+        /// this block's own room-sealing panes stands open (unless the server's Room Safe Opening rule is on).</summary>
+        private bool RoomOpenForDoors()
+        {
             Room room = container.Room;
+            return ServerRules.RoomSafeOpening
+                ? room != null && room.ExitCount > 0
+                : IsAnySealingPaneOpen || (room != null && room.ExitCount > 0);
+        }
 
-            bool effectivelyOpen =
-                ServerRules.RoomSafeOpening
-                    ? room != null && room.ExitCount > 0
-                    : IsAnySealingPaneOpen || (room != null && room.ExitCount > 0);
+        /// <summary>
+        /// A surface a pane can shut away: one in a moving part (a drawer) that is not usable shut, or one a pane's
+        /// coversSurfaces names (a case lid).
+        /// </summary>
+        private bool CanBeShutAway(DisplaySurface s, FrameBoxGroup[] groups)
+        {
+            if (s == null) return false;
+            if (s.IsMoving && !SurfacesUsableShut(s.MovingPane)) return true;
+            foreach (FrameBoxGroup g in groups)
+                if (g.CoversSurfaces is { Length: > 0 } covers && Array.IndexOf(covers, s.Index) >= 0) return true;
+            return false;
+        }
 
-            return effectivelyOpen ? 1.0f : 0.5f;
+        /// <summary>Some surface of this display can be shut away (read per call - a handful of surfaces).</summary>
+        private bool HasShutAwaySurfaces
+        {
+            get
+            {
+                DisplaySurface[] surfaces = SurfaceBehavior?.Surfaces;
+                FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups;
+                return surfaces != null && groups != null && surfaces.Any(s => CanBeShutAway(s, groups));
+            }
+        }
+
+        /// <summary>Every surface of this display can be shut away (a case: all of it is under the lid).</summary>
+        private bool AllSurfacesShutAway
+        {
+            get
+            {
+                DisplaySurface[] surfaces = SurfaceBehavior?.Surfaces;
+                FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups;
+                return surfaces != null && surfaces.Length > 0 && groups != null && surfaces.All(s => CanBeShutAway(s, groups));
+            }
+        }
+
+        /// <summary>The perish factor of the surface holding this very stack (1 when it is not shut away).</summary>
+        private float StackShutAwayFactor(ItemStack stack)
+        {
+            foreach (var kv in SlotsSnapshot())
+                if (ReferenceEquals(kv.Value?.Itemstack, stack))
+                    return SurfaceShutFactor(SurfaceBehavior?.GetSurface(DisplaySlotId.Decode(kv.Key)?.SurfaceIndex ?? -1));
+            return 1f;
+        }
+
+        /// <summary>
+        /// Block info: the perish speed behind this display's shut doors / lid / drawers, when something is shut away
+        /// now and the rule applies; else -1.
+        /// </summary>
+        private float ShutAwayPerishRate()
+        {
+            if (Api == null || IsWallWindow || IsEmbedded || !HasOpeningPanes || !HasShutAwaySurfaces) return -1f;
+            DisplaySurface[] surfaces = SurfaceBehavior?.Surfaces ?? Array.Empty<DisplaySurface>();
+            // the slowest shut-away spot (an open-topped bin, factor 1, shows nothing extra)
+            float f = surfaces.Length == 0 ? 1f : surfaces.Min(SurfaceShutFactor);
+            if (f >= 1f) return -1f;
+            return container.GetPerishRate() * f;
         }
 
         /// <summary>Most a shut window's sun adds to the room's rate (+20% in full sun).</summary>
@@ -571,10 +669,14 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>The perish speed food stored here really gets (and the tooltip shows).</summary>
-        private float StoredPerishRate() => container.GetPerishRate() * OnAcquireTransitionSpeed(EnumTransitionType.Perish, null, 1f);
+        private float StoredPerishRate(ItemSlot slot = null) => container.GetPerishRate() * OnAcquireTransitionSpeed(EnumTransitionType.Perish, slot?.Itemstack, 1f);
 
-        /// <summary>A window: a pane that opens and seals the room, so the block is part of the wall.</summary>
+        /// <summary>
+        /// A window: a pane that opens and seals the room, so the block is part of the wall - or a block that says so
+        /// with "wallWindow": true (fixed glass that never opens, as Window Display's pane displays).
+        /// </summary>
         private bool IsWallWindow =>
+            Block?.Attributes?["wallWindow"].AsBool(false) == true ||
             CanOpen && (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>()).Any(g => g.SealsRoom && !string.IsNullOrEmpty(g.AnimOpen));
 
         /// <summary>
@@ -1089,6 +1191,9 @@ namespace UniversalDisplayLib
             Vec3f offset = TransformedOffset(offsetVoxels, dattr);
             float scale = ItemScale.For(slot);   // a resized candle keeps its flame on the wick
             if (offset != null && scale != 1f) offset = new Vec3f(offset.X * scale, offset.Y * scale, offset.Z * scale);
+            // tilted round the model's own middle, as the mesh is (ItemMiddle)
+            var (_, pivot) = ItemMiddle(slot, surface.DisplayCategory ?? BlockBehaviorDisplaySurfaces.DefaultDisplayCategory,
+                                        dattr, scale, midY, !ItemTilt.None(tilt) || floatTilt != 0f || floatTiltForward != 0f);
 
             return PlacedFrame(surface, false)
                 .Translate(
@@ -1098,10 +1203,12 @@ namespace UniversalDisplayLib
                 .RotateY(GameMath.DEG2RAD * rotDeg)
                 .Translate(floatOffX / 16f, 0f, floatOffZ / 16f)   // the levitating menu's move, in the item's own frame
                 .Translate(0f, tiltedHalf, 0f)
+                .Translate(pivot.X, pivot.Y, pivot.Z)
                 .RotateX(GameMath.DEG2RAD * floatTilt)
                 .RotateZ(GameMath.DEG2RAD * floatTiltForward)
                 .RotateX(GameMath.DEG2RAD * tilt.Forward)
                 .RotateZ(GameMath.DEG2RAD * tilt.Sideways)
+                .Translate(-pivot.X, -pivot.Y, -pivot.Z)
                 .Translate(0f, -midY, 0f)
                 .TransformVector(new Vec4f(
                     (offset?.X ?? 0f) / 16f,
@@ -1124,6 +1231,38 @@ namespace UniversalDisplayLib
             float untilted = BlockBehaviorDisplaySurfaces.GetUntiltedDisplayableAttributes(slot,
                 surface?.DisplayCategory ?? BlockBehaviorDisplaySurfaces.DefaultDisplayCategory)?.Size?.Height ?? dattr.Size.Height;
             return (tilt, tiltedHalf, untilted / 32f);
+        }
+
+        /// <summary>
+        /// THE MODEL'S OWN MIDDLE, from its measured extent (MeasuredItemSizes.TryGetExtent; client only - zeros until
+        /// it is measured, and on the server).
+        ///
+        /// <b>Centre</b> (model space, blocks): for an item on the "any item" entry (AutoCentre), the move that puts
+        /// its middle on the middle of its spot and its lowest point on the surface. Zero for every other item.
+        ///
+        /// <b>Pivot</b> (where the tilts turn, relative to the point they turned round before - the middle of the
+        /// item's BOX): a patch transform or a model drawn off its own block leaves the model away from that point, so
+        /// a tilt swung it round in a wide arc. Turning round the model's own middle instead keeps it in place. Only
+        /// while tilted - <paramref name="tilted"/> false gives zero, so an untilted item is drawn exactly as before.
+        /// <paramref name="scale"/> is the item's size (the Resize key), <paramref name="midY"/> half its untilted
+        /// height (blocks), as BuildSlotMatrix has them.
+        /// </summary>
+        private static (Vec3f Centre, Vec3f Pivot) ItemMiddle(ItemSlot slot, string category, DisplayableAttributes dattr,
+                                                              float scale, float midY, bool tilted)
+        {
+            var none = (new Vec3f(), new Vec3f());
+            if (!MeasuredItemSizes.TryGetExtent(slot, category, out Cuboidf b)) return none;
+            float mx = (b.X1 + b.X2) / 2f, my = (b.Y1 + b.Y2) / 2f, mz = (b.Z1 + b.Z2) / 2f;
+
+            if (AutoCentre.IsCentred(dattr))
+            {
+                var centre = new Vec3f(0.5f - mx, -b.Y1, 0.5f - mz);
+                // centred, its middle is over the spot at half its height
+                var pivot = tilted ? new Vec3f(0f, scale * (b.Y2 - b.Y1) / 2f - midY, 0f) : new Vec3f();
+                return (centre, pivot);
+            }
+            if (!tilted) return none;
+            return (new Vec3f(), new Vec3f(scale * (mx - 0.5f), scale * my - midY, scale * (mz - 0.5f)));
         }
 
         // ── Selection / collision boxes ──────────────────────────────────────
@@ -1262,7 +1401,8 @@ namespace UniversalDisplayLib
                         pieces.AddRange(got);
                 return pieces.ToArray();
             }
-            return ba.GetBlock(below)?.GetCollisionBoxes(ba, below) ?? Array.Empty<Cuboidf>();
+            // a chiselled block carries the items of displays reaching into it - ours too
+            return OptionalDisplays.ChiselShelfSystem.CollisionWithout(ba, below, Pos) ?? Array.Empty<Cuboidf>();
         }
 
         // Compare model-derived coordinates without formatting every box every second. Copy only on a change: game/mod
@@ -1767,13 +1907,13 @@ namespace UniversalDisplayLib
                             (turnedIds ??= new HashSet<string>()).Add(pad.Id);
                         }
                         if (inDrawer) drawerPads.Add(rotated);
-                        else if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
+                        else if (ReachesOut(rotated) || bh.HasPosedSurfaces) upperPads.Add(rotated);
                         boxes.Add(rotated);
                         continue;
                     }
                     rotated.Y1 -= 0.0625f;
                     if (inDrawer) drawerPads.Add(rotated);
-                    else if (rotated.Y2 >= 1f - 0.001f || rotated.X1 >= 1f || rotated.Z1 >= 1f || rotated.X2 <= 0f || rotated.Z2 <= 0f) upperPads.Add(rotated);
+                    else if (ReachesOut(rotated) || bh.HasPosedSurfaces) upperPads.Add(rotated);
                     if (FollowSupport)
                         rotated.Y1 += SupportVoxels((rotated.X1 + rotated.X2) * 8f, (rotated.Z1 + rotated.Z2) * 8f, 0.25f, 0.25f) / 16f;
                     rotated.Y2 = rotated.Y1 + 0.0625f;
@@ -1935,7 +2075,7 @@ namespace UniversalDisplayLib
             string category = SurfaceBehavior?.GetDisplayCategory(loc.SurfaceIndex) ?? "shelf";
             DisplayableAttributes dattr = BlockBehaviorDisplaySurfaces
                 .GetDisplayableAttributes(held, category);
-            if (dattr == null) return false;
+            if (dattr == null || DisplayBlockList.IsBlocked(held)) return false;
 
             // Expose the item boxes when the held item stacks and something is already at the aim point, as vanilla
             // does. Pads lie flattened at the surface floor, so a stack buries them: without this you had to aim at the
@@ -3053,7 +3193,7 @@ namespace UniversalDisplayLib
             if (paneStates.Length < groups.Length) ClampPaneStatesToBlock();
             // latched: only the panes the latch leaves free (inner doors - WindWindows.LatchLocks)
             int[] panes = Enumerable.Range(0, Math.Min(groups.Length, paneStates.Length))
-                .Where(i => !string.IsNullOrEmpty(groups[i].AnimOpen) && (!_latched || !groups[i].SealsRoom)).ToArray();
+                .Where(i => !string.IsNullOrEmpty(groups[i].AnimOpen) && (!_latched || !groups[i].TakesLatch)).ToArray();
             bool anyShut = panes.Any(i => !paneStates[i]);
             foreach (int i in panes)
             {
@@ -3761,6 +3901,9 @@ namespace UniversalDisplayLib
             // heights shows gaps and z-fights. The item's size (the Resize key) goes round its own bottom centre, after
             // its turn: dattr.Size is already the sized one, so the centring above matches.
             float scale = ItemScale.For(slot);
+            // AUTO-CENTRING (an item with no display data) and the middle the tilts turn round - see ItemMiddle.
+            var (centre, pivot) = ItemMiddle(slot, surface.DisplayCategory ?? "shelf", dattr, scale, midY,
+                                             !ItemTilt.None(tilt) || floatTilt != 0f || floatTiltForward != 0f);
             // localOnly: in the block's own unturned frame with no drawer pose - for the drawer's animated model, whose
             // renderer adds the turn and whose animation moves it. Otherwise turned, and on a surface in a drawer,
             // where the drawer rests.
@@ -3773,13 +3916,16 @@ namespace UniversalDisplayLib
                 .RotateY(GameMath.DEG2RAD * rotDeg)
                 .Translate(floatOffX / 16f, 0f, floatOffZ / 16f)   // the levitating menu's move, in the item's own frame
                 .Translate(0f, tiltedHalf, 0f)
+                .Translate(pivot.X, pivot.Y, pivot.Z)
                 .RotateX(GameMath.DEG2RAD * floatTilt)
                 .RotateZ(GameMath.DEG2RAD * floatTiltForward)
                 .RotateX(GameMath.DEG2RAD * tilt.Forward)
                 .RotateZ(GameMath.DEG2RAD * tilt.Sideways)
+                .Translate(-pivot.X, -pivot.Y, -pivot.Z)
                 .Translate(0f, -midY, 0f)
                 .Scale(scale, scale, scale)
                 .Translate(-0.5f, 0f, -0.5f)
+                .Translate(centre.X, centre.Y, centre.Z)
                 .Values;
         }
 
@@ -4363,9 +4509,21 @@ namespace UniversalDisplayLib
             // container.GetPerishRate() is only the room at this spot; our hook adds the window's inside room and the
             // doors.
             float perishRate = StoredPerishRate();
+            // food shut away behind the display's own doors / lid / drawers keeps longer: a case (all of it under the
+            // lid) shows that one rate; a stand with drawers shows its shelves' rate and the drawers' below it
+            float shutAway = ShutAwayPerishRate();
             // a block with no surfaces can store nothing, so the line would only mislead
             if ((SurfaceBehavior?.Surfaces.Length ?? 0) > 0)
-                dsc.AppendLine(Lang.Get("Stored food perish speed: {0}x", Math.Round(perishRate, 2)));
+            {
+                if (shutAway >= 0f && AllSurfacesShutAway)
+                    dsc.AppendLine(Lang.Get("Stored food perish speed: {0}x", Math.Round(shutAway, 2)));
+                else
+                {
+                    dsc.AppendLine(Lang.Get("Stored food perish speed: {0}x", Math.Round(perishRate, 2)));
+                    if (shutAway >= 0f && Math.Abs(shutAway - perishRate) > 0.005f)
+                        dsc.AppendLine(Lang.Get("universaldisplaylib:info-perish-shutaway", Math.Round(shutAway, 2)));
+                }
+            }
 
             // The ghost draws the pending angle while aiming, so it only appears here when the ghost is off.
             //
@@ -4424,7 +4582,7 @@ namespace UniversalDisplayLib
                 // Ripen branch, as (TransitionHours - TransitionedHours) / HoursPerDay / ripenRate.
                 //
                 // Our perish rate can run above 1, which would report a "days left to ripen" too short.
-                float ripenRate = GameMath.Clamp((1f - StoredPerishRate() - 0.5f) * 3f, 0f, 1f);
+                float ripenRate = GameMath.Clamp((1f - StoredPerishRate(slot) - 0.5f) * 3f, 0f, 1f);
                 dsc.Append(BlockEntityShelf.PerishableInfoCompact(Api, slot, ripenRate));
             }
             else
@@ -4798,14 +4956,26 @@ namespace UniversalDisplayLib
                     float px1 = Math.Min(pad.X1, pad.X2), px2 = Math.Max(pad.X1, pad.X2);
                     float py1 = Math.Min(pad.Y1, pad.Y2);
                     float pz1 = Math.Min(pad.Z1, pad.Z2), pz2 = Math.Max(pad.Z1, pad.Z2);
-                    if (px1 >= x2 || px2 <= x1 || pz1 >= z2 || pz2 <= z1 || py1 >= y2) continue;
+                    // a part RIGHT BESIDE the pads counts too (within a voxel): a tilted wall's box is the box round the
+                    // slanted wall, so it stands over the floor's edge without overlapping the pads - from a step back
+                    // the aim at that edge hit the wall's box (placing at the bottom of a display case only worked
+                    // right up close)
+                    const float Beside = 1f / 16f;
+                    if (px1 >= x2 + Beside || px2 <= x1 - Beside || pz1 >= z2 + Beside || pz2 <= z1 - Beside || py1 >= y2) continue;
                     lowest = Math.Min(lowest, py1);
                 }
                 if (lowest == float.MaxValue) continue;
-                float top = Math.Max(y1 + 0.001f, lowest);
+                // Cut away entirely (the whole part lies at or above the lowest pad it overlaps - a tray's wall over the
+                // low edge of the floor): a sliver at the part's own bottom floated level with or above the pads
+                // further along and took the aim there (the display case's dead spots). So it
+                // becomes a speck at its corner, under that lowest pad - nothing aims at it, the count stays.
+                bool gone = lowest <= y1 + 0.001f;
+                float bottom = gone ? lowest - 0.002f : y1;
+                float right = gone ? x1 + 0.001f : x2, back = gone ? z1 + 0.001f : z2;
+                float top = gone ? lowest - 0.001f : lowest;
                 result[i] = part is CuboidfWithId withId
-                    ? new CuboidfWithId(x1, y1, z1, x2, top, z2) { Id = withId.Id }
-                    : new Cuboidf(x1, y1, z1, x2, top, z2);
+                    ? new CuboidfWithId(x1, bottom, z1, right, top, back) { Id = withId.Id }
+                    : new Cuboidf(x1, bottom, z1, right, top, back);
             }
             return result;
         }
@@ -4881,6 +5051,23 @@ namespace UniversalDisplayLib
         /// </summary>
         volatile Dictionary<(int, int, int), Cuboidf[]> _padCells = new();
 
+        /// <summary>
+        /// Whether a pad reaches out of this block's own space at all, so it is also handed to the space(s) it reaches
+        /// (SetPadCellsWith; the own space is skipped there, and a space the model does not reach gets nothing). It
+        /// was only handed on when it lay WHOLLY outside: a pad straddling the join of a two-block display stayed in
+        /// this block's list alone, and the game tests a space's boxes only when the aim passes through that space -
+        /// so its half over the other block could not be aimed at, and that space's boxes, not cut down under it, took
+        /// the aim (a dead spot in the middle of the two-wide display case). A small margin keeps a pad ending exactly
+        /// on the block edge in this space only.
+        /// </summary>
+        static bool ReachesOut(Cuboidf pad)
+        {
+            const float Margin = 0.002f;
+            return pad.Y2 >= 1f - 0.001f
+                   || Math.Max(pad.X1, pad.X2) > 1f + Margin || Math.Max(pad.Z1, pad.Z2) > 1f + Margin
+                   || Math.Min(pad.X1, pad.X2) < -Margin || Math.Min(pad.Z1, pad.Z2) < -Margin;
+        }
+
         void SetPadCells(List<CuboidfWithId> pads) => SetPadCellsWith(pads, null);
 
         void SetPadCellsWith(List<CuboidfWithId> pads, List<CuboidfWithId> drawerPads)
@@ -4898,10 +5085,19 @@ namespace UniversalDisplayLib
                     if (!cells.TryGetValue(cell, out var list)) cells[cell] = list = new List<Cuboidf>();
                     list.Add(new CuboidfWithId(AutoBoxes.Whole(Ordered(pad), cell)) { Id = pad.Id });
                 }
+            // A display with surfaces at an angle (the two-block display case) hands EVERY pad to EVERY space its model
+            // reaches. Each space's part boxes are whole (they reach over the other spaces too), and the game takes the
+            // first space along the aim that has any hit - so a space holding only its own pads let its whole part box
+            // take the aim over the other space's pads (the case's dead spots: the helper space's tray
+            // floor box hit over the main space's half). With all pads in every space the nearest box wins in each.
+            List<(int, int, int)> everywhere = SurfaceBehavior?.HasPosedSurfaces == true
+                ? autoLayout.Selection.Keys.Concat(autoLayout.Collision.Keys).Where(c => c != (0, 0, 0)).Distinct().ToList()
+                : null;
             foreach (CuboidfWithId pad in pads)
                 // a shelf right on the join (pad top = the space's floor) belongs to the space above too: cut with its
                 // top nudged up so that space gets it
-                foreach (var cell in AutoBoxes.Cut(new Cuboidf(Ordered(pad).X1, Ordered(pad).Y1, Ordered(pad).Z1, Ordered(pad).X2, Ordered(pad).Y2 + 0.01f, Ordered(pad).Z2)).Keys)
+                foreach (var cell in AutoBoxes.Cut(new Cuboidf(Ordered(pad).X1, Ordered(pad).Y1, Ordered(pad).Z1, Ordered(pad).X2, Ordered(pad).Y2 + 0.01f, Ordered(pad).Z2)).Keys
+                             .Concat(everywhere ?? Enumerable.Empty<(int, int, int)>()).Distinct())
                 {
                     if (cell == (0, 0, 0)) continue;
                     // ...but only where the model itself goes on up (a tall stand). The top shelf of every 1-high piece

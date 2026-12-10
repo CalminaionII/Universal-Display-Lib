@@ -59,6 +59,23 @@ namespace UniversalDisplayLib
         public bool IsWindow { get => SealsRoom; set => SealsRoom = value; }
 
         /// <summary>
+        /// Whether the latch (Sprint + right-click, WindWindows) can lock this pane shut although it does not seal the
+        /// room - a display case's lid. A pane that seals the room takes the latch anyway; this only adds the latch,
+        /// nothing else about a window (room, perish rate, wind, state variant) comes with it.
+        /// </summary>
+        public bool Latchable { get; set; }
+
+        /// <summary>
+        /// What this pane multiplies the perish speed of food it shuts away by (a shut drawer's floor, the surfaces
+        /// its coversSurfaces names). Unset: the lib's default (half). 1 = no change - an open-topped bin; between, a
+        /// lighter seal. Read 0..1.
+        /// </summary>
+        public float? ShutPerishFactor { get; set; }
+
+        /// <summary>The latch locks this pane: one that seals the room, or one marked <see cref="Latchable"/>.</summary>
+        public bool TakesLatch => SealsRoom || Latchable;
+
+        /// <summary>
         /// The pane's box (outline + collision) stays where it is when SHUT, even while it is open - the pane swings
         /// out with no box, as the awning and hopper do. Still measured from the model, no sizes written. The room
         /// check before opening still uses the real swing (HasRoomToOpen).

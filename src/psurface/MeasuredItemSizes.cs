@@ -45,11 +45,18 @@ namespace UniversalDisplayLib
         static readonly ConcurrentDictionary<string, Size3f> sizes = new();
         static readonly ConcurrentDictionary<string, byte> sent = new();
         static readonly ConcurrentDictionary<string, byte> standIns = new();
+        /// <summary>
+        /// CLIENT: the drawn mesh's own extent (blocks, before it is placed), under the same key as its size - where its
+        /// middle is, for auto-centring and for tilting round that middle (AutoCentre). Never sent: the server does not
+        /// draw.
+        /// </summary>
+        static readonly ConcurrentDictionary<string, Cuboidf> extents = new();
 
         /// <summary>Clear on world start - a static outlives the world it describes.</summary>
         public static void ForgetAll()
         {
             sizes.Clear();
+            extents.Clear();
             sent.Clear();
             standIns.Clear();
             lock (storeLock) budgets.Clear();
@@ -83,6 +90,36 @@ namespace UniversalDisplayLib
         }
 
         /// <summary>
+        /// Client (transform editor): forget what was measured for every look and category of this item, so it is
+        /// measured again as it is drawn now - a turn changes its size and middle. In single player the server shares
+        /// these and takes the new size from the next report; a dedicated server keeps the first one it was sent.
+        /// </summary>
+        public static void ForgetItem(CollectibleObject collectible)
+        {
+            if (collectible?.Code == null) return;
+            string prefix = collectible.Code + "|";
+            lock (storeLock)
+            {
+                foreach (string key in sizes.Keys) if (key.StartsWith(prefix, StringComparison.Ordinal)) sizes.TryRemove(key, out _);
+                foreach (string key in standIns.Keys) if (key.StartsWith(prefix, StringComparison.Ordinal)) standIns.TryRemove(key, out _);
+            }
+            foreach (string key in extents.Keys) if (key.StartsWith(prefix, StringComparison.Ordinal)) extents.TryRemove(key, out _);
+            foreach (string key in sent.Keys) if (key.StartsWith(prefix, StringComparison.Ordinal)) sent.TryRemove(key, out _);
+            BlockBehaviorDisplaySurfaces.BumpGeneration();
+        }
+
+        /// <summary>
+        /// Client: the drawn mesh's own extent (blocks), if it has been measured - see <see cref="extents"/>.
+        /// </summary>
+        public static bool TryGetExtent(ItemSlot slot, string category, out Cuboidf extent)
+        {
+            extent = null;
+            if (extents.IsEmpty || !Applies(slot, category)) return false;
+            string key = KeyOf(slot, category);
+            return key != null && extents.TryGetValue(key, out extent);
+        }
+
+        /// <summary>
         /// Client: measure <paramref name="mesh"/> - the item's display mesh for <paramref name="category"/>, transform
         /// applied, before it is placed in a slot - and remember it. Returns true when this is a NEW size (callers
         /// redraw). Any thread.
@@ -98,8 +135,13 @@ namespace UniversalDisplayLib
 
             Cuboidf b = BEUniversalDisplay.MeshBounds(mesh, Identity);
             if (b == null) return false;
-            var size = new Size3f(Clean((b.X2 - b.X1) * 16f), Clean(b.Y2 * 16f), Clean((b.Z2 - b.Z1) * 16f));
+            // An auto-centred item (AutoCentre) rests its lowest point on the surface, so its height is its whole
+            // extent; any other is drawn where its model puts it, so its height is how high its top sits.
+            bool centred = BlockBehaviorDisplaySurfaces.CentresModel(slot, category);
+            float height = centred ? b.Y2 - b.Y1 : b.Y2;
+            var size = new Size3f(Clean((b.X2 - b.X1) * 16f), Clean(height * 16f), Clean((b.Z2 - b.Z1) * 16f));
             if (!Store(key, size, standIn)) return false;
+            extents[key] = b;   // after the size is kept: a stand-in's extent is replaced with its size
 
             if (sent.TryAdd(standIn ? key + "|standin" : key, 0))
             {

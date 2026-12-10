@@ -185,13 +185,18 @@ namespace UniversalDisplayLib.Materials
             var outputBlock = recipe.Output?.ResolvedItemStack?.Collectible as Block;
             if (outputBlock?.GetBehavior<BlockBehaviorMaterials>() == null) return true;
 
+            // More than one block with materials in the grid (two single display cases making a double): they must
+            // all carry the same materials - the copy takes the first one's, so a pine case and an oak case would
+            // otherwise make a pine double and the oak would be lost.
             Dictionary<string, string> from = null;
             foreach (var slot in ingredients)
             {
                 var stack = slot?.Itemstack;
                 if (stack?.Collectible is not Block block || block.GetBehavior<BlockBehaviorMaterials>() == null) continue;
                 var types = BlockBehaviorMaterials.TypesOf(stack.Attributes);
-                if (types.Count > 0) { from = types; break; }
+                if (types.Count == 0) continue;
+                if (from == null) { from = types; continue; }
+                if (types.Count != from.Count || types.Any(kv => !from.TryGetValue(kv.Key, out string v) || v != kv.Value)) return false;
             }
             if (from == null) return true;
 

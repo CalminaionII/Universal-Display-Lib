@@ -215,6 +215,7 @@ namespace UniversalDisplayLib.OptionalDisplays
         public static bool TakesOver(ItemSlot slot, bool anyDisplayable = false)
         {
             if (slot?.Itemstack?.Collectible == null) return false;
+            if (DisplayBlockList.IsBlocked(slot)) return false;   // blocked from displays (DisplayBlockList)
             // The toggle's own click (GroundToggle): anything the lib can display, as on a window or a shelf.
             if (anyDisplayable) return BlockBehaviorDisplaySurfaces.GetDisplayableAttributes(slot, DisplayPlacementSystem.Category) != null;
             var gs = slot.Itemstack.Collectible.GetBehavior<CollectibleBehaviorGroundStorable>();

@@ -41,9 +41,9 @@ namespace UniversalDisplayLib
 
         public const string LatchSound = "game:sounds/effect/latch";
 
-        /// <summary>A window with a pane that opens can be latched.</summary>
+        /// <summary>A window with a pane that opens can be latched - or a display whose opening pane is marked latchable (a case's lid).</summary>
         public bool CanLatch =>
-            CanOpen && (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>()).Any(g => g.SealsRoom && !string.IsNullOrEmpty(g.AnimOpen));
+            CanOpen && (SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>()).Any(g => g.TakesLatch && !string.IsNullOrEmpty(g.AnimOpen));
 
         /// <summary>
         /// INNER DOORS ARE NOT LATCHED: the latch locks the panes that SEAL THE ROOM - the window itself. A pane with
@@ -56,8 +56,8 @@ namespace UniversalDisplayLib
             if (!_latched) return false;
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
             int pane = PaneOfBox(boxId);
-            if (pane >= 0) return pane >= groups.Length || groups[pane].SealsRoom;
-            return !groups.Any(g => !g.SealsRoom && !string.IsNullOrEmpty(g.AnimOpen));
+            if (pane >= 0) return pane >= groups.Length || groups[pane].TakesLatch;
+            return !groups.Any(g => !g.TakesLatch && !string.IsNullOrEmpty(g.AnimOpen));
         }
 
         /// <summary>
@@ -68,7 +68,7 @@ namespace UniversalDisplayLib
         {
             if (!_latched) return false;
             FrameBoxGroup[] groups = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
-            return pane < 0 || pane >= groups.Length || groups[pane].SealsRoom;
+            return pane < 0 || pane >= groups.Length || groups[pane].TakesLatch;
         }
 
         /// <summary>
@@ -125,7 +125,7 @@ namespace UniversalDisplayLib
             {
                 // only the panes it locks need to be shut - an inner door may stand open
                 FrameBoxGroup[] sealing = SurfaceBehavior?.FrameBoxGroups ?? Array.Empty<FrameBoxGroup>();
-                if (paneStates != null && Enumerable.Range(0, Math.Min(paneStates.Length, sealing.Length)).Any(i => paneStates[i] && sealing[i].SealsRoom))
+                if (paneStates != null && Enumerable.Range(0, Math.Min(paneStates.Length, sealing.Length)).Any(i => paneStates[i] && sealing[i].TakesLatch))
                 {
                     sp?.SendIngameError("latch-shutfirst", Lang.Get("universaldisplaylib:latch-shutfirst"));
                     return;

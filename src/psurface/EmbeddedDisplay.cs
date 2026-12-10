@@ -180,8 +180,9 @@ public partial class BEUniversalDisplay
     public bool SuppressPlacement(ItemSlot held)
         => SuppressPlacement(held, (Api as ICoreClientAPI)?.World.Player);
 
+    // Also every block on the blocked list (DisplayBlockList): no ghost, no outline, the click is not a put.
     public bool SuppressPlacement(ItemSlot held, IPlayer player)
-        => (IsEmbedded || UnboundedStacking) && ChisellingToolsHeld(held, player);
+        => DisplayBlockList.IsBlocked(held) || (IsEmbedded || UnboundedStacking) && ChisellingToolsHeld(held, player);
 
     bool EmbeddedEditFits(string slotId, float? rotation, float? height, IPlayer player)
     {

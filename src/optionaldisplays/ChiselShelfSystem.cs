@@ -215,6 +215,25 @@ public sealed class ChiselShelfSystem : ModSystem
         catch (Exception e) { Failure(null, e); }
     }
 
+    /// <summary>
+    /// The display whose items are left out of a chiselled block's collision while it asks what it rests on
+    /// (CollisionWithout). Main thread only, so one per thread.
+    /// </summary>
+    [ThreadStatic] static BlockPos collisionAsker;
+
+    /// <summary>
+    /// The block's collision without <paramref name="asker"/>'s items. A pile resting on a carved top reaches into the
+    /// chiselled block - its floor items sinking in, a wall item hanging low - and the block carries those pieces: read
+    /// as support they lifted the pile onto its own items.
+    /// </summary>
+    internal static Cuboidf[] CollisionWithout(IBlockAccessor blockAccessor, BlockPos at, BlockPos asker)
+    {
+        BlockPos previous = collisionAsker;
+        collisionAsker = asker;
+        try { return blockAccessor.GetBlock(at)?.GetCollisionBoxes(blockAccessor, at); }
+        finally { collisionAsker = previous; }
+    }
+
     static void Collision(IBlockAccessor blockAccessor, BlockPos pos, ref Cuboidf[] __result)
     {
         if (pos == null) return;
@@ -222,7 +241,9 @@ public sealed class ChiselShelfSystem : ModSystem
         {
             var guests = BEUniversalDisplay.StorageGuestsAt(blockAccessor,pos);
             var result = __result ?? Array.Empty<Cuboidf>();
-            foreach (var display in guests) result = AppendCollision(result,display.ItemCollisionAt(pos));
+            BlockPos asker = collisionAsker;
+            foreach (var display in guests)
+                if (asker == null || !display.Pos.Equals(asker)) result = AppendCollision(result,display.ItemCollisionAt(pos));
             var own = resolver(blockAccessor,pos);
             if (own != null && Array.IndexOf(guests,own) < 0) result = AppendCollision(result,own.ItemCollisionAt(pos));
             __result = result;

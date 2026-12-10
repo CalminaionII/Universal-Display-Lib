@@ -422,6 +422,9 @@ namespace UniversalDisplayLib
             DisplayableAttributes dattr = ResolveDisplayableAttributes(slot, displayType)
                                           ?? AnyItemEntry(slot?.Itemstack?.Collectible);
             if (dattr == null) return null;
+            // AUTO-CENTRING: an entry whose transform does not move the model (no translation, or 0 / 0 / 0) is drawn
+            // centred; a translation means the author placed it, and that wins (AutoCentre)
+            if (!AutoCentre.MovesModel(dattr.Transform)) AutoCentre.Mark(dattr);
 
             // A PLANT'S OWN DEFAULTS FILL ANY GAP BEFORE THE GENERIC ONES DO.
             //
@@ -938,6 +941,7 @@ namespace UniversalDisplayLib
             }
 
             entry.Transform = tf;
+            MeasuredItemSizes.ForgetItem(collectible);   // measure it again as it is drawn now
             return true;
         }
 
@@ -975,6 +979,7 @@ namespace UniversalDisplayLib
 
             entry["transform"] = JToken.FromObject(tf);
             ForgetDisplayData();   // the item's attributes just changed under the cache
+            MeasuredItemSizes.ForgetItem(collectible);   // measure it again as it is drawn now
         }
 
         public static void HandleGetTransform(ICoreClientAPI capi, TreeAttribute tree, ref EnumHandling handling)
@@ -1003,7 +1008,24 @@ namespace UniversalDisplayLib
         /// object for every caller.
         /// </summary>
         internal static DisplayableAttributes AnyItemEntry(CollectibleObject collectible)
-            => collectible == null ? null : new DisplayableAttributes { Size = DefaultItemSize };
+        {
+            if (collectible == null) return null;
+            var entry = new DisplayableAttributes { Size = DefaultItemSize };
+            AutoCentre.Mark(entry);   // drawn round its own middle, resting on the surface (AutoCentre)
+            return entry;
+        }
+
+        /// <summary>
+        /// Whether this item's model is drawn centred on this category (AutoCentre): it has no display data of its own
+        /// there (the "any item" entry), or its entry has no transform. Any thread (the resolution is cached in a
+        /// concurrent map).
+        /// </summary>
+        internal static bool CentresModel(ItemSlot slot, string displayType)
+        {
+            if (slot?.Itemstack?.Collectible == null) return false;
+            DisplayableAttributes own = ResolveDisplayableAttributes(slot, displayType);
+            return own == null || !AutoCentre.MovesModel(own.Transform);
+        }
 
         /// <summary>
         /// Items are positioned by their centre, so the mesh origin sits half a footprint back from the clicked pad.
